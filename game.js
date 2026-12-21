@@ -1,3 +1,4 @@
+import {stamina} from './stamina.js'
 import {villagers} from './villagers.js'
 import {birds,landscape,windMaterial} from './countryside.js'
 import {createStall,shopLocation} from './shop.js'
@@ -189,20 +190,31 @@ const stall=createStall(batch,box,rock)
 scene.add(stall)
 const shop=$('shop'),visit=$('visit'),buy=$('buy')
 const boost=15
+const staminaState=stamina()
+const upgrades=['Бег до 18 секунд вместо 12','Восстановление за 9 секунд вместо 18','При полных силах ходьба и автоход быстрее на 10%']
+let train=false
 function showProduct(){
+ $('shoes').setAttribute('aria-pressed',String(!train))
+ $('training').setAttribute('aria-pressed',String(train))
+ shop.querySelector('svg').style.display=train?'none':''
+ $('product').textContent=train?'Выносливость · '+coins.level+'/3':'Кроссовки'
  $('funds').textContent='В кошельке — '+coins.balance.toLocaleString('ru-RU')+' мон.'
- $('benefit').textContent='Скорость ходьбы и автохода +'+boost+'%'
- buy.disabled=coins.equipped||coins.balance<coins.price
- buy.textContent=coins.equipped?'Надеты ✓':'Купить за '+coins.price+' мон.'
- $('shortfall').textContent=!coins.equipped&&buy.disabled?'Не хватает ещё '+(coins.price-coins.balance)+' мон.':''
+ $('benefit').textContent=train?upgrades[Math.min(coins.level,2)]:'Скорость ходьбы и бега +'+boost+'%'
+ const price=train?coins.trainingCost:coins.price
+ const owned=train?!price:coins.equipped
+ buy.disabled=owned||coins.balance<price
+ buy.textContent=owned?(train?'Максимум ✓':'Надеты ✓'):'Купить за '+price+' мон.'
+ $('shortfall').textContent=!owned&&buy.disabled?'Не хватает ещё '+(price-coins.balance)+' мон.':''
 }
+$('training').onclick=()=>{train=true;showProduct()}
+$('shoes').onclick=()=>{train=false;showProduct()}
 visit.onclick=()=>{
- release();drag=null;holding=false
+ release();stopRun();drag=null;holding=false
  showProduct()
  shop.showModal()
 }
 buy.onclick=()=>{
- coins.buy()
+ coins.buy(train)
  showProduct()
 }
 const options=$('options'),speed=$('speed')
@@ -217,7 +229,7 @@ adjust()
 speed.oninput=adjust
 $('reset').onclick=()=>{speed.value=100;adjust()}
 $('settings').onclick=()=>{
- release();drag=null;holding=false
+ release();stopRun();drag=null;holding=false
  options.showModal()
 }
 const screenButton=$('screen')
@@ -274,15 +286,40 @@ function setAuto(value){
  $('auto').textContent=auto?'Ⅱ Пауза':'Автоход'
 }
 $('auto').onclick=()=>setAuto(!auto)
+const run=$('run')
+let runTouch,shift=false
+function stopRun(){runTouch=undefined;shift=false}
+run.onpointerdown=e=>{
+ if(runTouch!==undefined)return
+ runTouch=e.pointerId
+ run.setPointerCapture(runTouch)
+}
+run.onpointerup=run.onpointercancel=run.onlostpointercapture=e=>{
+ if(runTouch===e.pointerId)runTouch=undefined
+}
+run.oncontextmenu=e=>e.preventDefault()
+let previousPace=''
+function updateRun(active){
+ const percent=Math.round(staminaState.energy*100)
+ if($('energy').value!==percent)$('energy').value=percent
+ const pace=staminaState.resting?'Отдых':'Бег ×2'
+ const mode=pace+active
+ if(mode===previousPace)return
+ previousPace=mode
+ $('pace').textContent=pace
+ run.classList.toggle('rest',staminaState.resting)
+ run.classList.toggle('active',active&&!staminaState.resting)
+}
 onkeydown=e=>{
  if(options.open||shop.open)return
+ if(e.key==='Shift')shift=true
  if(e.code==='KeyW'||e.code==='ArrowUp')holding=true
  if(e.code==='Escape')begin()
 }
-onkeyup=e=>{if(e.code==='KeyW'||e.code==='ArrowUp')holding=false}
-window.onblur=()=>{holding=false;release();drag=null;save()}
+onkeyup=e=>{if(e.key==='Shift')shift=false;if(e.code==='KeyW'||e.code==='ArrowUp')holding=false}
+window.onblur=()=>{stopRun();holding=false;release();drag=null;save()}
 window.onpagehide=save
-document.onvisibilitychange=()=>{last=performance.now();release();holding=false;drag=null;save()}
+document.onvisibilitychange=()=>{stopRun();last=performance.now();release();holding=false;drag=null;save()}
 const canvas=renderer.domElement
 canvas.onpointerdown=e=>{
  canvas.setPointerCapture(e.pointerId);drag=e
@@ -304,10 +341,14 @@ function frame(now){
   $('intro').style.opacity=intro>5?'0':'1'
   if(intro>=6)begin()
  }else if(meters<goal){
-  const step=dt*1.65*(coins.equipped?1+boost/100:1)
+  const straight=auto||holding||(runTouch!==undefined&&!forward&&!sideways)
   const angle=yaw+.39*Math.max(0,1-meters/9)
-  const ahead=auto||holding?1:forward*Math.cos(angle)+sideways*Math.sin(angle)
-  const across=auto||holding?0:sideways*Math.cos(angle)-forward*Math.sin(angle)
+  const ahead=straight?1:forward*Math.cos(angle)+sideways*Math.sin(angle)
+  const across=straight?0:sideways*Math.cos(angle)-forward*Math.sin(angle)
+  const moving=(ahead>0||ahead<0&&meters>0)||(across>0&&x<2.76||across<0&&x> -2.76)
+  const sprint=moving&&(shift||runTouch!==undefined)
+  const step=staminaState.advance(dt,sprint,coins.level)*1.65*(coins.equipped?1+boost/100:1)
+  updateRun(sprint)
   meters=T.MathUtils.clamp(meters+step*ahead,0,goal)
   x=T.MathUtils.clamp(x+step*across,-2.76,2.76)
  }
@@ -317,7 +358,7 @@ function frame(now){
   if(shown===goal){
    $('tip').textContent='Миллион метров пройден!'
    $('tip').style.setProperty('opacity','1','important')
-   $('auto').hidden=$('stick').hidden=true
+   run.hidden=$('auto').hidden=$('stick').hidden=true
   }
  }
  const t=1-T.MathUtils.smoothstep(intro,0,6)

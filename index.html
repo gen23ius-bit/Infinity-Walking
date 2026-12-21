@@ -57,12 +57,25 @@ form{display:flex;justify-content:space-between;margin-top:12px}
 #shop button{padding:11px 14px}
 #hud:has(#visit:not([hidden])):has(#auto:not([hidden])) #tip{display:none}
 #hud:has(#auto[hidden]) #visit{bottom:52px}
+#hud #run{right:0;bottom:58px;width:117px;padding:9px 12px;color:#ffe7ae}
+#run.active{background:#28664f}
+#run.rest{color:#ffb985}
+#energy{accent-color:#96edb4;height:6px;margin:6px 0 0}
+#energy::-webkit-progress-value{background:#96edb4}
+.rest #energy::-webkit-progress-value{background:#ffb985}
+#shop{width:min(430px,93vw);padding:14px 18px}
+#products{display:flex;gap:4px;margin-bottom:10px}
+#products button{flex:1;font-size:13px;padding:8px 4px}
+#products [aria-pressed=true]{background:#ffe7ae;color:#193937}
+#shop h2{font-size:18px}
+#shop #benefit{font-size:14px}
+#shop{touch-action:pan-y}
 </style>
 <section id="intro"><h1>Infinity Walking</h1><small>МИЛЛИОН МЕТРОВ</small><button id="skip">Пропустить ›</button></section>
 <div id="hud" hidden>
 <div id="stats"><div id="meter"><strong id="dist">0</strong> / 1 000 000 м<progress id="bar" max="1000000" value="0"></progress></div><div id="wallet" role="status" aria-label="Кошелёк">0</div></div>
 <div id="tip">Стик — ходьба · Свайп — обзор</div>
-<button hidden id="visit">Лавка</button><button id="auto">Автоход</button><div id="stick" aria-label="Стик движения"><b></b></div>
+<button hidden id="visit">Лавка</button><button id="run" aria-label="Удерживай для бега"><span id="pace">Бег ×2</span><progress id="energy" max="100" value="100" aria-label="Выносливость"></progress></button><button id="auto">Автоход</button><div id="stick" aria-label="Стик движения"><b></b></div>
 <div id="tools">
 <button id="settings" aria-label="Настройки"><svg viewBox="0 0 24 24"><path d="M3 7h4m6 0h8M3 17h9m6 0h3"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></button>
 <button id="sound" aria-label="Выключить звук"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path class="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/><path class="mute" d="m16 9 6 6m0-6-6 6"/></svg></button>
@@ -70,6 +83,7 @@ form{display:flex;justify-content:space-between;margin-top:12px}
 </div>
 </div>
 <dialog id="shop" aria-labelledby="product">
+<div id="products"><button id="shoes">Кроссовки</button><button id="training">Выносливость</button></div>
 <svg viewBox="0 0 88 54" aria-hidden="true"><path fill="#e55940" d="M5 39V10Q9 5 14 10Q27 18 34 6L58 25Q62 28 73 28Q84 29 84 41Z"/><path fill="#fff0cb" d="M5 37H84V46H5Z"/><path stroke="#fff0cb" stroke-width="4" d="M38 13l-7 7m15-1-7 7m15-1-7 7"/></svg>
 <h2 id="product">Кроссовки</h2>
 <p id="benefit"></p>

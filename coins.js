@@ -13,12 +13,25 @@ export function setupCoins(scene,sections,goal,wallet,chime){
  const price=30
  let paid=0
  try{paid=Number(localStorage.getItem('iw.shoes'))||0}catch{}
- function refresh(){wallet.textContent=(total-paid).toLocaleString('ru-RU')}
+ const prices=[20,45,75]
+ let training=[]
+ try{
+  const saved=JSON.parse(localStorage.getItem('iw.training'))
+  if(Array.isArray(saved)&&saved.length<=prices.length&&saved.every(Number.isSafeInteger))training=saved
+ }catch{}
+ function balance(){return total-paid-training.reduce((sum,cost)=>sum+cost,0)}
+ function refresh(){wallet.textContent=balance().toLocaleString('ru-RU')}
  refresh()
- function buy(){
-  if(paid||total<price)return
-  paid=price
-  try{localStorage.setItem('iw.shoes',String(paid))}catch{}
+ function buy(train=false){
+  const cost=train?prices[training.length]:price
+  if(!cost||balance()<cost||(!train&&paid))return
+  if(train){
+   training.push(cost)
+   try{localStorage.setItem('iw.training',JSON.stringify(training))}catch{}
+  }else{
+   paid=price
+   try{localStorage.setItem('iw.shoes',String(paid))}catch{}
+  }
   refresh()
   chime()
  }
@@ -70,5 +83,5 @@ export function setupCoins(scene,sections,goal,wallet,chime){
    mesh.instanceMatrix.needsUpdate=true
   }
  }
- return {update,buy,price,get balance(){return total-paid},get equipped(){return paid>0}}
+ return {update,buy,price,get balance(){return balance()},get level(){return training.length},get trainingCost(){return prices[training.length]},get equipped(){return paid>0}}
 }
