@@ -5,17 +5,41 @@ export function windMaterial(clock){
  const material=new T.MeshLambertMaterial({flatShading:true})
  material.onBeforeCompile=shader=>{
   shader.uniforms.windTime=clock
-  shader.vertexShader='uniform float windTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-   #include <begin_vertex>
-   vec3 p=(instanceMatrix*vec4(position,1.)).xyz;
+  shader.vertexShader='uniform float windTime;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+   vec3 p=(instanceMatrix*vec4(transformed,1.)).xyz;
    float phase=p.x*.33+p.z*.15708-windTime*1.45;
    float gust=sin(phase)+.35*sin(phase*2.3+windTime);
    float sway=p.y*(.027+.15*(1.-smoothstep(.4,1.8,p.y)));
    vec3 displacement=vec3(gust,0.,.38*cos(phase))*sway;
-   transformed+=inverse(mat3(instanceMatrix))*displacement;
+   vec4 mvPosition=modelViewMatrix*vec4(p+displacement,1.);
+   gl_Position=projectionMatrix*mvPosition;
   `)
  }
  return material
+}
+
+// A single mipmapped surface keeps the furrows smooth at grazing angles.
+const fieldPlane=new T.PlaneGeometry(31,40)
+let wheat
+function wheatField(){
+ if(!wheat){
+  const strip=document.createElement('canvas')
+  strip.width=1;strip.height=512
+  const ctx=strip.getContext('2d')
+  for(let y=0;y<512;y++){
+   const wave=Math.cos(y*Math.PI/16)
+   const v=8*wave+3*Math.cos(y*Math.PI/8)
+   ctx.fillStyle='rgb('+(233+v)+','+(181+v)+','+(74+v)+')'
+   ctx.fillRect(0,y,1,1)
+  }
+  const map=new T.CanvasTexture(strip)
+  map.colorSpace=T.SRGBColorSpace
+  map.minFilter=T.LinearMipmapLinearFilter
+  wheat=new T.MeshLambertMaterial({map})
+ }
+ const field=new T.Mesh(fieldPlane,wheat)
+ field.rotation.x=-Math.PI/2
+ return field
 }
 
 const shadow=new T.CircleGeometry(1,12)
@@ -39,18 +63,17 @@ export function landscape(group,j,side,add,batch,box,rock,leaf){
  }
  if(!open)return false
  const start=j===0&&side<0?15:8
- const field=meadow?0x93b850:kind===5?0xdba545:0xe7bb58
- block(field,(start+39)/2,.015,0,39-start,.065,39.8)
  if(!meadow){
-  for(let i=0;i<33;i++){
-   block(i%2?0xdd9e3e:0xffd572,23.5,.14,i*1.2-19,30,.23,.9)
-  }
+  const field=wheatField()
+  field.position.set(23.5*side,.08,0)
+  group.add(field)
   for(let i=0;i<6;i++){
-   const x=13+rand()*17,z=rand()*34-17
+   const x=24+rand()*6,z=i*5.7-14+rand()*2
    place(bale,0xd89133,x,.98,z,1,1.65,1,0,0,Math.PI/2)
    place(bale,0xffce62,x-.84,.98,z,.81,.05,.81,0,0,Math.PI/2)
   }
  }else{
+  block(0x93b850,(start+39)/2,.015,0,39-start,.065,40)
   // Grazing flock, with a few lambs.
   const heads=new T.InstancedMesh(rock,new T.MeshLambertMaterial({color:0x493d37,flatShading:true}),9)
   const flock=[]

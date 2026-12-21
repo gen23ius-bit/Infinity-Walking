@@ -1,3 +1,4 @@
+import {villagers} from './villagers.js'
 import {birds,landscape,windMaterial} from './countryside.js'
 import {createStall,shopLocation} from './shop.js'
 import {mountain,approach} from './mountain.js'
@@ -11,7 +12,9 @@ const renderer=new T.WebGLRenderer({antialias:false})
 document.body.append(renderer.domElement)
 function resize(){
  dirty=true
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))
+ // Bound GPU fill cost on high-density displays.
+ const budget=Math.sqrt(960000/(innerWidth*innerHeight))
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,Math.max(1,budget)))
  renderer.setSize(innerWidth,innerHeight)
  cam.aspect=innerWidth/innerHeight
  cam.updateProjectionMatrix()
@@ -50,6 +53,8 @@ let seed=777
 function rand(){ seed=seed*16807%2147483647;return seed/2147483647 }
 const box=new T.BoxGeometry(),rock=new T.DodecahedronGeometry(1),pine=new T.ConeGeometry(1,1,8),disc=new T.CircleGeometry(1,14)
 const leaf=rock.clone(),windTime={value:0},foliage=windMaterial(windTime)
+const grass=new T.ConeGeometry(1,1,4,1,true),flower=new T.OctahedronGeometry()
+const solid=new T.MeshLambertMaterial({flatShading:true})
 const fly=birds(scene)
 function batch(parent){
  const sets=new Map()
@@ -61,7 +66,9 @@ function batch(parent){
  }
  function finish(){
   for(const [g,list] of sets){
-   const mesh=new T.InstancedMesh(g,g===leaf||g===pine?foliage:new T.MeshLambertMaterial({flatShading:true}),list.length)
+   const small=g===grass||g===flower
+   const mesh=new T.InstancedMesh(g,small||g===leaf||g===pine?foliage:solid,list.length)
+   if(small)mesh.userData.near=true
    list.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
    parent.add(mesh)
   }
@@ -141,12 +148,13 @@ for(let j=0;j<8;j++){
   for(let i=0;i<180;i++){
    const x=side*(3.58+rand()*5),z=rand()*40-20
    if(j===0&&side<0&&z>-10&&z<-2)continue
-   add(pine,rand()<.5?0x728c35:0xbac64e,x,.12,z,.13,.21+rand()*.45,.12,0,0,rand()-.5)
-   if(i%4===0)add(leaf,i%8?0xffbb28:0xfff6cd,x,.34,z,.095,.085,.09)
+   add(grass,rand()<.5?0x728c35:0xbac64e,x,.12,z,.13,.21+rand()*.45,.12,0,0,rand()-.5)
+   if(i%4===0)add(flower,i%8?0xffbb28:0xfff6cd,x,.34,z,.095,.085,.09)
   }
  }
  finish();scene.add(group);sections.push(group)
 }
+const work=villagers(scene,sections)
 const goal=1e6,key='iw.metres'
 // A small scree field and trail marker where the pavement ends.
 const foot=new T.Group()
@@ -334,7 +342,11 @@ function frame(now){
   const section=sections[i]
   section.position.z=-40*(i+8*Math.round((meters/40-i)/8))
   // Leave a clearing around the marker and keep trees out of the cliff.
-  section.visible=section.position.z>-goal
+  const distance=Math.abs(section.position.z-cam.position.z)
+  section.visible=section.position.z>-goal&&distance<140
+  for(const child of section.children){
+   if(child.userData.near)child.visible=distance<62
+  }
  }
  const location=shopLocation(meters)
  stall.visible=Math.abs(location-meters)<115
@@ -352,7 +364,9 @@ function frame(now){
  previousView=view
  windTime.value=elapsed
  fly(elapsed,meters)
+ work(elapsed,meters)
  for(const group of sections){
+  if(!group.visible)continue
   group.userData.grazers?.forEach(graze=>graze(elapsed))
   if(group.userData.wheel)group.userData.wheel.rotation.x=elapsed*.38
  }
