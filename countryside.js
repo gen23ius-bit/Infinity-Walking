@@ -1,13 +1,20 @@
+import {hillStart,treeLimit} from './undergrowth.js'
 import {landmark} from './explore.js'
 import * as T from './vendor/three.module.min.js'
 
 // Bend the canopy more than the lower branches. All plants share the same gusts.
-export function windMaterial(clock){
+export function windMaterial(clock,detail=false){
  const material=new T.MeshLambertMaterial({flatShading:true})
+ if(detail)material.defines={UNDERGROWTH:1}
  material.onBeforeCompile=shader=>{
   shader.uniforms.windTime=clock
   shader.vertexShader='uniform float windTime;\n'+shader.vertexShader.replace('#include <project_vertex>',`
    vec3 p=(instanceMatrix*vec4(transformed,1.)).xyz;
+   #ifdef UNDERGROWTH
+    vec3 center=instanceMatrix[3].xyz;
+    float range=length((modelViewMatrix*vec4(center,1.)).xyz);
+    p=mix(p,center,smoothstep(20.,30.,range));
+   #endif
    float phase=p.x*.33+p.z*.15708-windTime*1.45;
    float gust=sin(phase)+.35*sin(phase*2.3+windTime);
    float sway=p.y*(.027+.15*(1.-smoothstep(.4,1.8,p.y)));
@@ -61,9 +68,18 @@ export function landscape(group,j,side,add,batch,box,rock,leaf,flower){
  const block=(...args)=>place(box,...args)
  const stop=(x,z,w,d)=>group.userData.blocks.push({x:x*side,z,w:w+.23,d:d+.23})
  for(let i=0;i<3;i++){
-  place(slope,[0x628367,0x85994c,0x557e69][i],64+rand()*14,-3,i*17-17,18,10+rand()*13,32)
+  place(slope,[0x628367,0x85994c,0x557e69][i],hillStart+18+rand()*10,-3,i*17-17,18,10+rand()*13,32)
  }
- if(!open)return false
+ if(!open){
+  for(let i=0;i<24;i++){
+   const x=27+rand()*(treeLimit-27),z=rand()*38-19,h=4+rand()*5
+   stop(x,z,.28,.28)
+   block(wood,x,h*.3,z,.43,h*.6,.43)
+   place(leaf,i%3?0x466f32:0x89a135,x,h*.79,z,2.3,h*.46,2.1)
+   place(leaf,0x395f36,x+.84,h*.58,z+.6,1.9,1.5,1.8)
+  }
+  return {kind,open}
+ }
  const start=j===0&&side<0?15:8
  if(kind>=8){
   landmark(kind,side,add,block,stop,box,leaf,rock,flower,rand)
@@ -78,7 +94,6 @@ export function landscape(group,j,side,add,batch,box,rock,leaf,flower){
    place(bale,0xffce62,x-.84,.98,z,.81,.05,.81,0,0,Math.PI/2)
   }
  }else{
-  block(0x93b850,(start+39)/2,.015,0,39-start,.065,40)
   // Grazing flock, with a few lambs.
   const heads=new T.InstancedMesh(rock,new T.MeshLambertMaterial({color:0x493d37,flatShading:true}),9)
   const flock=[]
@@ -113,7 +128,7 @@ export function landscape(group,j,side,add,batch,box,rock,leaf,flower){
   }
  }
  for(let i=0;i<12;i++){
-  const x=44+rand()*7,z=rand()*40-20,h=3+rand()*5
+  const x=44+rand()*(treeLimit-44),z=rand()*40-20,h=3+rand()*5
   block(wood,x,h*.28,z,.35,h*.56,.35)
   place(leaf,i%3?0x527932:0x9ba533,x,h*.7,z,1.6,h*.48,1.5)
  }
@@ -151,7 +166,7 @@ export function landscape(group,j,side,add,batch,box,rock,leaf,flower){
   finish()
   group.userData.wheel=wheel
  }
- return true
+ return {kind,open}
 }
 
 export function birds(scene){

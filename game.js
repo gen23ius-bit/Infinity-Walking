@@ -1,3 +1,4 @@
+import {turf,undergrowth} from './undergrowth.js'
 import {layout,walk} from './explore.js'
 import {dialogue} from './conversations.js'
 import {butterflies,verge} from './verge.js'
@@ -59,10 +60,11 @@ let seed=777
 function rand(){ seed=seed*16807%2147483647;return seed/2147483647 }
 const box=new T.BoxGeometry(),rock=new T.DodecahedronGeometry(1),pine=new T.ConeGeometry(1,1,8),disc=new T.CircleGeometry(1,14)
 const leaf=new T.IcosahedronGeometry(1),windTime={value:0},foliage=windMaterial(windTime)
-const grass=new T.ConeGeometry(1,1,4,1,true),flower=new T.OctahedronGeometry()
+const grass=new T.ConeGeometry(1,1,3,1,true),flower=new T.OctahedronGeometry()
 const solid=new T.MeshLambertMaterial({flatShading:true})
 const fly=birds(scene),flutter=butterflies(scene)
-function batch(parent){
+const detail=windMaterial(windTime,true)
+function batch(parent,detailSide=0){
  const sets=new Map()
  function add(g,c,x,y,z,w,h,d,rx=0,ry=0,rz=0){
   const o=new T.Object3D()
@@ -73,8 +75,9 @@ function batch(parent){
  function finish(){
   for(const [g,list] of sets){
    const small=g===grass||g===flower
-   const mesh=new T.InstancedMesh(g,small||g===leaf||g===pine?foliage:solid,list.length)
-   if(small)mesh.userData.near=true
+   const mesh=new T.InstancedMesh(g,detailSide?detail:small||g===leaf||g===pine?foliage:solid,list.length)
+   if(detailSide)mesh.userData.detailSide=detailSide
+   else if(small)mesh.userData.near=true
    list.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
    parent.add(mesh)
   }
@@ -118,7 +121,7 @@ map.colorSpace=T.SRGBColorSpace
 map.wrapT=T.RepeatWrapping;map.repeat.y=48;map.anisotropy=4
 const road=new T.Mesh(new T.PlaneGeometry(6,288),new T.MeshLambertMaterial({map}))
 road.rotation.x=-Math.PI/2;scene.add(road)
-const ground=new T.Mesh(new T.PlaneGeometry(500,500),new T.MeshLambertMaterial({color:0x99b454}))
+const ground=new T.Mesh(new T.PlaneGeometry(500,500),new T.MeshLambertMaterial({map:turf()}))
 ground.rotation.x=-Math.PI/2;ground.position.y=-.025;scene.add(ground)
 // Keep the existing forest seed after removing the camera-following hills.
 for(let i=0;i<40;i++)rand()
@@ -129,7 +132,7 @@ for(let j=0;j<16;j++){
  group.userData.blocks=[]
  for(let side of [-1,1]){
   add(box,0xc4ab7a,side*3.27,-.02,0,.57,.035,40)
-  const open=landscape(group,j,side,add,batch,box,rock,leaf,flower)
+  const {kind,open}=landscape(group,j,side,add,batch,box,rock,leaf,flower)
   for(let i=0;i<32;i++){
    const z=19-(i%8)*5-rand()*2,x=side*((side>0&&i<8?7.5:5)+Math.floor(i/8)*6+rand()*3)
    if(j===0&&side<0&&z>-12&&z<5&&x>-14)continue
@@ -151,6 +154,7 @@ for(let j=0;j<16;j++){
     }
    }
   }
+  undergrowth(group,j,kind,side,batch,flower)
   verge(add,grass,flower,j,side)
   for(let i=0;i<180;i++){
    const x=side*(3.58+rand()*5),z=rand()*40-20
@@ -474,6 +478,7 @@ function frame(now){
  uniforms.clarity.value=.96*T.MathUtils.smoothstep(offset,30,162)
  foot.visible=goal-meters<125
  sky.position.copy(cam.position);ground.position.z=-meters
+ ground.material.map.offset.y=(meters%40)/40
  road.position.z=Math.max(Math.floor((144-goal)/6)*6,-Math.floor(meters/6)*6)
  for(const section of sections)section.visible=false
  for(let i=0;i<8;i++){
@@ -484,7 +489,10 @@ function frame(now){
   const distance=Math.abs(section.position.z-cam.position.z)
   section.visible=section.position.z>-goal&&distance<140
   for(const child of section.children){
-   if(child.userData.near)child.visible=distance<62
+   // The outer plants fade out at 30 m. Skip whole sides beyond that radius.
+   const side=child.userData.detailSide
+   if(side)child.visible=Math.hypot(Math.max(0,8-side*cam.position.x),Math.max(0,distance-20))<30
+   else if(child.userData.near)child.visible=distance<62
   }
  }
  const location=shopLocation(meters)
