@@ -99,13 +99,50 @@ form{display:flex;justify-content:space-between;margin-top:12px}
 #dialogue button{padding:9px 13px;margin:2px}
 #dialogue form{justify-content:flex-end;margin:4px 0 0}
 @media(max-height:355px){#hud #returnRoad{bottom:0;left:115px}#hud #talk{bottom:50px}}
+#hud #actions{position:absolute;bottom:0;right:0;display:grid;gap:7px;grid-template-columns:repeat(2,78px)}
+#hud #actions button,#hud #actions #run{position:static;width:auto;padding:8px 4px;min-height:44px;font-size:13px}
+#actions #jump{grid-column:2;background:#ffe6a4;color:#25392d;box-shadow:0 3px 0 #a17540}
+#actions #dash:disabled{color:#ecdba9;background:#233836a8}
+#hud.busy #actions{display:none}
+#combo{position:absolute;top:0;left:50%;transform:translateX(-50%);border-radius:22px;padding:9px 13px;color:#ffe1a3;background:#162f31e8;white-space:nowrap;font-style:italic}
+#hud.rush:before{content:'';position:fixed;inset:0;box-shadow:inset 0 0 48px #ffbd4666;background:repeating-conic-gradient(from 2deg,#fff9cb70 0 .4deg,transparent .5deg 9deg);mask-image:radial-gradient(ellipse,transparent 60%,black 100%)}
+#hud.rush #combo{color:#3e270c;background:#ffcb60}
+#shelves{display:flex;gap:6px;margin-bottom:7px}
+#shop #shelves button{padding:6px;flex:1;font-size:13px;border-radius:9px}
+#shelves [aria-pressed=true]{background:#36735c;color:#ffedbf}
+#monitor details{clear:both;padding-top:10px;font-size:13px;line-height:1.45}
+#monitor summary{color:#ffe2a4;cursor:pointer}
+#perks{max-height:calc(100dvh - 140px)}
+#monitor:has(details[open]) #perks{display:none}
+@media(max-height:360px){
+ #shop #products button{min-height:31px;padding:5px 3px}
+ #shop #benefit{font-size:13px}
+ #shop form{margin-top:6px}
+ #shop form button{padding:8px 13px}
+}
+#products button{min-height:36px}
+#tip{left:22%;width:51%;font-size:12px}
+@media(max-width:810px){
+ #stats{flex-direction:column}
+ #meter,#wallet{padding:6px 10px}
+ #combo{left:47%;font-size:12px}
+}
+@media(max-width:670px),(max-height:340px){
+ #hud{inset:10px max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left))}
+ #hud #actions{grid-template-columns:repeat(2,69px);gap:4px}
+ #hud #actions button,#hud #actions #run{font-size:12px;padding:6px 3px;min-height:40px}
+ #tip{width:36%;left:29%}
+ #hud #visit,#hud #talk{padding:10px}
+ #combo{top:43px;left:50%;padding:5px 10px}
+ #traffic{top:29%}
+}
 </style>
 <section id="intro"><h1>Infinity Walking</h1><small>МИЛЛИОН МЕТРОВ</small><button id="skip">Пропустить ›</button></section>
 <div id="hud" hidden>
 <div id="stats"><div id="meter"><strong id="dist">0</strong> / 1 000 000 м<progress id="bar" max="1000000" value="0"></progress></div><div id="wallet" role="status" aria-label="Кошелёк">0</div></div>
-<div id="tip">Стик — ходьба · Свайп — обзор</div>
+<div hidden id="combo"></div><div id="tip">Стик — ходьба · Свайп — обзор</div>
 <button hidden id="returnRoad">К дороге</button><button hidden id="talk">Поговорить</button>
-<button hidden id="visit">Лавка</button><button id="run" aria-label="Удерживай для бега"><span id="pace">Бег ×2</span><progress id="energy" max="100" value="100" aria-label="Выносливость"></progress></button><button id="auto">Автоход</button><div id="stick" aria-label="Стик движения"><b></b></div>
+<button hidden id="visit">Лавка</button><div id="actions"><button id="jump">Прыжок</button><button id="slide">Подкат</button><button id="dash">Рывок</button><button id="run" aria-label="Удерживай для бега"><span id="pace">Бег ×2</span><progress id="energy" max="100" value="100" aria-label="Выносливость"></progress></button><button id="auto">Автоход</button></div><div id="stick" aria-label="Стик движения"><b></b></div>
 <div id="traffic" hidden><span id="notice"></span><div id="offer" hidden><button id="takeRide">Поехали</button> <button id="skipRide">Пропустить</button></div></div>
 <div id="tools">
 <button id="gear" aria-label="Улучшения"><svg viewBox="0 0 24 24"><path d="m4 12 8-7 8 7M4 19l8-7 8 7"/></svg></button>
@@ -119,8 +156,13 @@ form{display:flex;justify-content:space-between;margin-top:12px}
 <button id="ask1"></button><button id="ask2"></button>
 <form method="dialog"><button>До встречи!</button></form>
 </dialog>
-<dialog id="monitor"><form method="dialog"><button>Готово</button></form><h2>Улучшения</h2><div id="perks"></div></dialog>
+<dialog id="monitor"><form method="dialog"><button>Готово</button></form><h2>Улучшения</h2><details><summary>Как набрать комбо</summary>
+<p>Монета +1 · Препятствие +5 · Уклонение в последний момент +5 · Прыжок через машину +10 · Поездка +15</p>
+<p>×10 даёт +10% скорости, ×50 даёт +30%. При ×25 каждая четвёртая монета приносит ещё одну, при ×100 доход удваивается.</p>
+<p>×150 запускает 20 секунд безумия с магнитом, двойной скоростью и бесконечным бегом. Затем серия начинается заново.</p>
+Удар сбрасывает серию. Через 10 секунд без очков комбо начинает убывать.</details><div id="perks"></div></dialog>
 <dialog id="shop" aria-labelledby="product">
+<div id="shelves"><button id="basic">Снаряжение</button><button id="special">Трюки и комбо</button></div>
 <div id="products"><button id="shoes">Кроссовки</button><button id="training">Выносливость</button><button id="charm">Харизма</button><button id="reflex">Реакция</button><button id="collector">Сбор в пути</button><button id="quiet">Без машин</button></div>
 <svg viewBox="0 0 88 54" aria-hidden="true"><path fill="#e55940" d="M5 39V10Q9 5 14 10Q27 18 34 6L58 25Q62 28 73 28Q84 29 84 41Z"/><path fill="#fff0cb" d="M5 37H84V46H5Z"/><path stroke="#fff0cb" stroke-width="4" d="M38 13l-7 7m15-1-7 7m15-1-7 7"/></svg>
 <h2 id="product">Кроссовки</h2>

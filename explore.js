@@ -101,29 +101,32 @@ export function landmark(kind,side,add,block,stop,box,leaf,rock,flower,rand){
  }
 }
 
-export function blocked(sections,x,meters){
+export function blocked(sections,x,meters,height=0,previousX=x){
  if(Math.abs(x)<3)return false
  if(Math.abs(x-4.72)<1.95&&Math.abs(shopLocation(meters)-meters)<2.4)return true
  if(Math.abs(x+7)<3.32&&Math.abs(meters-8)<2.85)return true
- if(Math.abs(x+4)<.35&&meters>5.6&&meters<22)return true
+ // After landing astride a rail, allow steps away from its centre.
+ const rail=at=>height<1.12&&Math.abs(x-at)<=Math.abs(previousX-at)
+ if(Math.abs(x+4)<.35&&meters>5.6&&meters<22&&rail(-4))return true
  for(const group of sections){
   const z=1-meters-group.position.z
   if(!group.visible||Math.abs(z)>23)continue
   for(const b of group.userData.blocks){
+   if(b.fence&&!rail(b.x))continue
    if(Math.abs(b.x-x)<b.w&&Math.abs(b.z-z)<b.d)return true
   }
  }
  return false
 }
 
-export function walk(sections,x,meters,dx,dm,goal){
+export function walk(sections,x,meters,dx,dm,goal,height=0){
  // Substeps prevent crossing a thin fence on a slow frame. Slide along walls.
  const steps=Math.ceil(Math.max(Math.abs(dx),Math.abs(dm))/.25)
  for(let i=0;i<steps;i++){
   const nx=Math.max(-42,Math.min(42,x+dx/steps))
   const nm=Math.max(0,Math.min(goal,meters+dm/steps))
-  if((meters<goal-22||Math.abs(nx)<=3)&&!blocked(sections,nx,meters))x=nx
-  if((nm<goal-22||Math.abs(x)<=3)&&!blocked(sections,x,nm))meters=nm
+  if((meters<goal-22||Math.abs(nx)<=3)&&!blocked(sections,nx,meters,height,x))x=nx
+  if((nm<goal-22||Math.abs(x)<=3)&&!blocked(sections,x,nm,height))meters=nm
  }
  return {x,meters}
 }

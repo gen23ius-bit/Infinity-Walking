@@ -28,7 +28,8 @@ export function vehicle(batch,box){
 }
 
 // Positions are metres along the road. Cars keep moving independently of the player.
-export function traffic(goal,gear,horn){
+export function traffic(goal,gear,horn,player){
+ let threatened=false,over=false,hit=false
  let phase='waiting',delay=8,car=0,lane=0,stun=0,warning=false
  let timer=0,origin=0,passes=0,serial=0,passed=false
  try{passes=Number(localStorage.getItem('iw.passes'))%4||0}catch{}
@@ -51,6 +52,7 @@ export function traffic(goal,gear,horn){
    if(moving&&Math.abs(x)<3)delay-=dt
    if(delay<=0&&Math.abs(x)<3&&goal-meters>125){
     serial++
+    threatened=over=hit=false
     warning=false;passed=false
     const friendly=gear.active('charm')&&passes===3
     phase=friendly?'pickup':'incoming'
@@ -65,18 +67,29 @@ export function traffic(goal,gear,horn){
     if(gear.active('charm')&&passes<3)count(passes+1)
     horn('horn')
    }
-   if(previous>=meters-2&&car<=meters+2&&Math.abs(x-lane)<1.22&&!stun){
-    stun=gear.active('reflex')?1:3
-    x=lane<0?0.14:-.14
+   const inLane=Math.abs(x-lane)<1.22
+   if(!passed&&inLane&&previous-meters<=12&&previous-meters>2)threatened=true
+   if(!passed&&previous>=meters-2&&car<=meters+2&&inLane&&!hit){
+    if(player?.height>=1.65)over=true
+    else{
+     hit=true
+     player?.hit('Столкновение')
+     stun=gear.active('reflex')?1:3
+     x=lane<0?0.14:-.14
+    }
    }
-   if(car<meters-2){warning=false;passed=true}
+   if(!passed&&car<meters-2){
+    if(!hit&&over)player?.add(10,'Над машиной')
+    else if(!hit&&threatened)player?.add(5,'Уклонение')
+    warning=false;passed=true
+   }
    if(car<meters-112){phase='waiting';delay=12+serial%3*4}
   }else if(phase==='pickup'){
    const gap=meters+5-car
    car+=Math.min(gap,dt*Math.min(18,5+gap*.55))
    if(car>=meters+4.9){
     if(gear.active('charm')&&Math.abs(x)<3&&goal-meters>=100){
-     phase='offer';timer=8;origin=meters;count(0);horn()
+     player?.cancel();phase='offer';timer=8;origin=meters;count(0);horn()
     }else leave()
    }
   }else if(phase==='offer'){
@@ -86,7 +99,7 @@ export function traffic(goal,gear,horn){
    timer=Math.min(7,timer+dt)
    meters=origin+100*T.MathUtils.smoothstep(timer,0,7)
    car=meters+5
-   if(timer===7)leave()
+   if(timer===7){player?.add(15,'Попутка');leave()}
   }else{
    car+=dt*16
    if(car>meters+112){phase='waiting';delay=15}

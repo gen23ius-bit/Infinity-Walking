@@ -1,6 +1,7 @@
+import {skills} from './arcade.js'
 import * as T from './vendor/three.module.min.js'
 
-export function setupCoins(scene,sections,goal,wallet,chime){
+export function setupCoins(scene,sections,goal,wallet,chime,player){
  // Four bits per 40 m section, keyed by world position, not the recycled mesh.
  let collected=''
  try{collected=localStorage.getItem('iw.coins')||''}catch{}
@@ -19,7 +20,10 @@ export function setupCoins(scene,sections,goal,wallet,chime){
   const saved=JSON.parse(localStorage.getItem('iw.training'))
   if(Array.isArray(saved)&&saved.length<=prices.length&&saved.every(Number.isSafeInteger))training=saved
  }catch{}
+ let bonus=0
+ try{bonus=Number(localStorage.getItem('iw.bonus'))||0}catch{}
  const extras={charm:45,reflex:25,collector:40,quiet:90}
+ for(const [id,skill] of Object.entries(skills))extras[id]=skill[1]
  let purchases={},disabled=[]
  try{
   purchases=JSON.parse(localStorage.getItem('iw.extras'))||{}
@@ -37,7 +41,7 @@ export function setupCoins(scene,sections,goal,wallet,chime){
   try{localStorage.setItem('iw.disabled',JSON.stringify(disabled))}catch{}
  }
  function balance(){
-  return total-paid-training.reduce((sum,cost)=>sum+cost,0)-Object.keys(extras).reduce((sum,id)=>sum+(purchases[id]||0),0)
+  return total+Math.floor(bonus/4)-paid-training.reduce((sum,cost)=>sum+cost,0)-Object.keys(extras).reduce((sum,id)=>sum+(purchases[id]||0),0)
  }
  function refresh(){wallet.textContent=balance().toLocaleString('ru-RU')}
  refresh()
@@ -65,6 +69,11 @@ export function setupCoins(scene,sections,goal,wallet,chime){
   collected=collected.slice(0,section).padEnd(section,'0')+digit+collected.slice(section+1)
   try{localStorage.setItem('iw.coins',collected)}catch{}
   total++
+  if(player){
+   player.add(1)
+   bonus+=player.quarters
+   try{localStorage.setItem('iw.bonus',String(bonus))}catch{}
+  }
   refresh()
   wallet.animate([{transform:'scale(1.18)',background:'#aa731a'},{}],{duration:350})
   chime()
@@ -80,8 +89,10 @@ export function setupCoins(scene,sections,goal,wallet,chime){
  part(new T.CylinderGeometry(.265,.265,.1,24).rotateX(Math.PI/2),0xf79d14)
  part(new T.BoxGeometry(.19,.19,.11).rotateZ(Math.PI/4),0xfff7be)
  const pose=new T.Object3D()
- function update(meters,x,time,rideFrom=null){
+ function update(meters,x,time,rideFrom=null,from=meters,fromX=x){
   let count=0
+  const dx=x-from,dm=meters-from,length2=dx*dx+dm*dm
+  const radius=player?.magnet||1.15
   for(const group of sections){
    if(!group.visible)continue
    const section=-group.position.z/40
@@ -92,7 +103,8 @@ export function setupCoins(scene,sections,goal,wallet,chime){
     if(distance<=0||distance>=goal||mask(section)&bit||Math.abs(distance-meters)>108)continue
     const lane=distance===6?-1.48:1.65*Math.round(Math.sin(section*4.17+i*1.81))
     // Sweep every metre crossed, including the frame when the driver leaves.
-    const pickup=rideFrom===null?Math.hypot(distance-meters,lane-x)<1.15
+    const t=length2?T.MathUtils.clamp(((lane-fromX)*dx+(distance-from)*dm)/length2,0,1):0
+    const pickup=rideFrom===null?Math.hypot(distance-from-dm*t,lane-fromX-dx*t)<radius
      :active('collector')&&distance>rideFrom&&distance<=meters
     if(pickup){
      collect(section,bit)

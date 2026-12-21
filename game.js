@@ -1,3 +1,5 @@
+import {arcade,skills} from './arcade.js'
+import {hazards} from './hazards.js'
 import {turf,undergrowth} from './undergrowth.js'
 import {layout,walk} from './explore.js'
 import {dialogue} from './conversations.js'
@@ -209,18 +211,21 @@ function begin(){
 if(intro)begin()
 $('skip').onclick=begin
 const sound=setupAudio($('sound'))
-const coins=setupCoins(scene,sections,goal,$('wallet'),sound)
-const cars=traffic(goal,coins,sound)
+const player=arcade(id=>coins.active(id))
+const obstacles=hazards(scene,batch,box,goal)
+const coins=setupCoins(scene,sections,goal,$('wallet'),sound,player)
+const cars=traffic(goal,coins,sound,player)
 const car=vehicle(batch,box)
 scene.add(car)
 const monitor=$('monitor')
 const chat=$('dialogue'),showTalk=dialogue($,pauseControls)
 const keys=new Set()
 $('returnRoad').onclick=()=>{
- pauseControls();setAuto(false)
+ pauseControls();player.cancel();setAuto(false)
  x=0;yaw=0;pitch=0;save()
 }
 function pauseControls(){
+ pending=''
  keys.clear()
  release();stopRun();drag=null
 }
@@ -236,6 +241,7 @@ const perks={
  collector:'Сбор монет в попутке',
  quiet:'Без машин'
 }
+for(const [id,[name]] of Object.entries(skills))perks[id]=name
 function refreshGear(){
  for(const [id,name] of Object.entries(perks)){
   const button=$('perk-'+id)
@@ -256,7 +262,7 @@ for(const id of Object.keys(perks)){
  button.onclick=()=>{coins.toggle(id);refreshGear()}
  $('perks').append(button)
 }
-$('gear').onclick=()=>{pauseControls();refreshGear();monitor.showModal()}
+$('gear').onclick=()=>{pauseControls();refreshGear();monitor.querySelector('details').open=false;monitor.showModal()}
 const stall=createStall(batch,box,rock)
 scene.add(stall)
 const shop=$('shop'),visit=$('visit'),buy=$('buy')
@@ -271,9 +277,21 @@ const benefits={
  collector:'Собирает все монеты на обеих полосах за 100 м поездки. Для попуток нужна «Харизма».',
  quiet:'Убирает все машины, включая попутки. Вернуть движение можно в меню улучшений.'
 }
+for(const [id,[name,,description]] of Object.entries(skills)){
+ const button=document.createElement('button')
+ button.id=id;button.textContent=name
+ $('products').append(button)
+ benefits[id]=description
+}
 function showProduct(){
  const train=product==='training'
- for(const tab of $('products').children)tab.setAttribute('aria-pressed',String(tab.id===product))
+ const special=Object.hasOwn(skills,product)
+ $('basic').setAttribute('aria-pressed',String(!special))
+ $('special').setAttribute('aria-pressed',String(special))
+ for(const tab of $('products').children){
+  tab.hidden=Object.hasOwn(skills,tab.id)!==special
+  tab.setAttribute('aria-pressed',String(tab.id===product))
+ }
  shop.querySelector('svg').style.display=product==='shoes'?'':'none'
  $('product').textContent=train?'Выносливость · '+coins.level+'/3':$(product).textContent
  $('funds').textContent='В кошельке — '+coins.balance.toLocaleString('ru-RU')+' мон.'
@@ -284,6 +302,8 @@ function showProduct(){
  buy.textContent=owned?(train?'Максимум ✓':'Куплено ✓'):'Купить за '+price+' мон.'
  $('shortfall').textContent=!owned&&buy.disabled?'Не хватает ещё '+(price-coins.balance)+' мон.':''
 }
+$('basic').onclick=()=>{product='shoes';showProduct()}
+$('special').onclick=()=>{product='doubleJump';showProduct()}
 for(const tab of $('products').children)tab.onclick=()=>{product=tab.id;showProduct()}
 visit.onclick=()=>{
  pauseControls()
@@ -391,8 +411,17 @@ function updateRun(active){
  run.classList.toggle('rest',staminaState.resting)
  run.classList.toggle('active',active&&!staminaState.resting)
 }
+let pending=''
+function trigger(id){
+ if(intro>=6&&meters<goal&&!cars.blocked&&!player.blocked)pending=id
+}
+for(const id of ['jump','dash','slide']){
+ $(id).onpointerdown=e=>{e.preventDefault();trigger(id)}
+}
 onkeydown=e=>{
  if(options.open||shop.open||monitor.open||chat.open)return
+ const skill={Space:'jump',KeyE:'dash',KeyC:'slide'}[e.code]
+ if(skill){e.preventDefault();if(!e.repeat)trigger(skill);return}
  if(e.key==='Shift')shift=true
  if(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){
   keys.add(e.code);setAuto(false)
@@ -414,6 +443,46 @@ canvas.onpointermove=e=>{
  drag=e
 }
 canvas.onlostpointercapture=()=>drag=null
+function advance(dt,inRide){
+ player.tick(dt)
+ const pressed=(a,b)=>Number(keys.has(a)||keys.has(b))
+ const f=forward+pressed('KeyW','ArrowUp')-pressed('KeyS','ArrowDown')
+ const s=sideways+pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft')
+ const scale=Math.max(1,Math.hypot(f,s))
+ const angle=yaw+.39*Math.max(0,1-meters/9)
+ const straight=auto||(runTouch!==undefined&&!f&&!s)
+ const ahead=straight?1:(f*Math.cos(angle)+s*Math.sin(angle))/scale
+ const across=straight?0:(s*Math.cos(angle)-f*Math.sin(angle))/scale
+ const moving=!!(ahead||across||player.moving)
+ if(!cars.blocked&&!player.blocked&&!inRide){
+  const sprint=moving&&(shift||runTouch!==undefined)
+  const pace=staminaState.advance(dt,sprint,Number(coins.active('level1')),coins.active('level2'),coins.active('level3'),player.fury>0)/dt
+  const speed=pace*1.65*(coins.active('shoes')?1+boost/100:1)*player.speed
+  if(pending){
+   player.action(pending,moving?across:-Math.sin(angle),moving?ahead:Math.cos(angle),speed)
+   pending=''
+  }
+  const {dx,dm}=player.move(dt,across,ahead,speed)
+  const next=walk(sections,x,meters,dx,dm,goal,player.height)
+  if(auto&&dm>0&&next.meters===meters)setAuto(false)
+  meters=next.meters;x=next.x
+ }
+ const state=cars.update(dt,meters,x,moving)
+ meters=state.meters;x=state.x
+ if(!inRide&&!cars.blocked&&!player.blocked)return obstacles.check(meters,x,player)
+ return ''
+}
+function updateArcade(){
+ const combo=$('combo')
+ const label=player.fury?'Безумие · '+Math.ceil(player.fury)+' с':'Комбо ×'+player.score
+ if(combo.textContent!==label)combo.textContent=label
+ if(combo.hidden!==!player.score)combo.hidden=!player.score
+ $('hud').classList.toggle('rush',player.rushing)
+ const wait=Math.ceil(player.cooldown*10)/10
+ const text=wait?wait.toFixed(1):'Рывок'
+ if($('dash').textContent!==text)$('dash').textContent=text
+ if($('dash').disabled!==!!wait)$('dash').disabled=!!wait
+}
 let previousView="",lastDraw=0,elapsed=0
 function frame(now){
  requestAnimationFrame(frame)
@@ -423,29 +492,14 @@ function frame(now){
   intro+=dt
   $('intro').style.opacity=intro>5?'0':'1'
   if(intro>=6)begin()
- }else if(meters<goal&&!cars.blocked){
-  const pressed=(a,b)=>Number(keys.has(a)||keys.has(b))
-  const f=forward+pressed('KeyW','ArrowUp')-pressed('KeyS','ArrowDown')
-  const s=sideways+pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft')
-  const scale=Math.max(1,Math.hypot(f,s))
-  const angle=yaw+.39*Math.max(0,1-meters/9)
-  const straight=auto||(runTouch!==undefined&&!f&&!s)
-  const ahead=straight?1:(f*Math.cos(angle)+s*Math.sin(angle))/scale
-  const across=straight?0:(s*Math.cos(angle)-f*Math.sin(angle))/scale
-  const moving=ahead!==0||across!==0
-  const sprint=moving&&(shift||runTouch!==undefined)
-  const step=staminaState.advance(dt,sprint,Number(coins.active('level1')),coins.active('level2'),coins.active('level3'))*1.65*(coins.active('shoes')?1+boost/100:1)
-  updateRun(sprint)
-  const next=walk(sections,x,meters,step*across,step*ahead,goal)
-  if(auto&&next.meters===meters)setAuto(false)
-  meters=next.meters
-  x=next.x
  }
+ const from=meters,fromX=x
  const rideFrom=cars.phase==='riding'?meters:null
+ let hint=''
+ // Simulate short steps so a dash cannot tunnel through a car or barrier.
  if(intro>=6&&meters<goal){
-  const state=cars.update(dt,meters,x,auto||keys.size||forward!==0||sideways!==0||runTouch!==undefined)
-  meters=state.meters
-  x=state.x
+  const steps=Math.ceil(dt*40)
+  for(let i=0;i<steps&&meters<goal;i++)hint=advance(dt/steps,rideFrom!==null)
  }
  const riding=cars.phase==='riding'
  const offering=cars.phase==='offer'
@@ -454,13 +508,15 @@ function frame(now){
   car.position.set(cars.lane,0,1-cars.car)
   car.rotation.y=cars.phase==='incoming'?0:Math.PI
  }
- const message=meters<goal?cars.message:''
+ updateRun(shift||runTouch!==undefined)
+ updateArcade()
+ const message=meters<goal?cars.message||player.message||hint:''
  if($('notice').textContent!==message){
   $('notice').textContent=message
   $('traffic').hidden=!message
  }
  if($('offer').hidden===offering)$('offer').hidden=!offering
- $('hud').classList.toggle('busy',riding||offering)
+ $('hud').classList.toggle('busy',riding||offering||meters===goal)
  if(shown!==Math.floor(meters)){
   shown=Math.floor(meters);$('dist').textContent=shown.toLocaleString('ru-RU')
   $('bar').value=shown;save()
@@ -473,7 +529,7 @@ function frame(now){
  const t=1-T.MathUtils.smoothstep(intro,0,6)
  const start=Math.max(0,1-meters/9)
  const blend=cars.cameraBlend
- const eyeHeight=1.64+t*5+Math.sin(meters*7)*.034
+ const eyeHeight=1.64+player.eye+t*5+Math.sin(meters*7)*.034
  cam.position.set(T.MathUtils.lerp(x+4*t,cars.lane,blend),T.MathUtils.lerp(eyeHeight,2.55,blend),1-meters+8*t)
  const arrival=T.MathUtils.smoothstep(meters,goal-28,goal)
  cam.rotation.set(Math.min(1.45,pitch-.065-.29*t+.32*arrival),yaw+.39*start+.27*t,0,'YXZ')
@@ -509,7 +565,7 @@ function frame(now){
   visit.dataset.location=location
   visit.textContent='Лавка · '+location.toLocaleString('ru-RU')+' м'
  }
- const view=[innerWidth,innerHeight,intro,meters,x,pitch,yaw].join(",")
+ const view=[innerWidth,innerHeight,intro,meters,x,pitch,yaw,player.eye].join(",")
  elapsed+=dt
  if(!dirty&&previousView===view&&now-lastDraw<40)return
  lastDraw=now
@@ -527,7 +583,8 @@ function frame(now){
   group.userData.grazers?.forEach(graze=>graze(elapsed))
   if(group.userData.wheel)group.userData.wheel.rotation.x=elapsed*.38
  }
- coins.update(meters,x,elapsed,rideFrom)
+ obstacles.draw(meters,player.clock)
+ coins.update(meters,x,elapsed,rideFrom,from,fromX)
  renderer.render(scene,cam)
 }
 requestAnimationFrame(frame)

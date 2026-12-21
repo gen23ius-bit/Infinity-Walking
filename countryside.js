@@ -66,7 +66,7 @@ export function landscape(group,j,side,add,batch,box,rock,leaf,flower){
  const rand=()=> (seed=seed*16807%2147483647)/2147483647
  const place=(shape,c,x,y,z,...args)=>add(shape,c,side*x,y,z,...args)
  const block=(...args)=>place(box,...args)
- const stop=(x,z,w,d)=>group.userData.blocks.push({x:x*side,z,w:w+.23,d:d+.23})
+ const stop=(x,z,w,d,fence=false)=>group.userData.blocks.push({x:x*side,z,w:w+.23,d:d+.23,fence})
  for(let i=0;i<3;i++){
   place(slope,[0x628367,0x85994c,0x557e69][i],hillStart+18+rand()*10,-3,i*17-17,18,10+rand()*13,32)
  }
@@ -123,7 +123,7 @@ export function landscape(group,j,side,add,batch,box,rock,leaf,flower){
  if((j!==0||side>0)&&kind<8){
   for(let i=-6;i<=6;i++)if(i)block(0x976338,7,.53,i*3,.16,1.1,.16)
   for(const sign of [-1,1]){
-   stop(7,sign*10.5,.1,7.6)
+   stop(7,sign*10.5,.1,7.6,true)
    for(const y of [.42,.87])block(0xc28a52,7,y,sign*10.5,.1,.12,15)
   }
  }

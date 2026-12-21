@@ -4,7 +4,8 @@ export function stamina(){
  return {
   get energy(){return energy},
   get resting(){return resting},
-  advance(dt,wantsRun,level,fastRecovery=level>=2,fullBoost=level>=3){
+  advance(dt,wantsRun,level,fastRecovery=level>=2,fullBoost=level>=3,infinite=false){
+   if(infinite){energy=1;resting=false;return dt*(wantsRun?2:fullBoost?1.1:1)}
    if(wantsRun&&!resting){
     const duration=level>=1?18:12
     const sprint=Math.min(dt,energy*duration)
