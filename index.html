@@ -34,17 +34,35 @@ svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #tip{position:absolute;bottom:10px;left:25%;width:50%;text-align:center;text-shadow:0 1px 4px black;transition:opacity 1s}
 #rotate{display:none;background:#203832;z-index:4}
 @media(orientation:portrait){#rotate{display:grid}}
+#stats{display:flex;align-items:flex-start;gap:8px}
+#wallet{display:flex;align-items:center;gap:8px;background:#152c30cc;border:1px solid #ffe6a480;color:#ffdf94;font-size:18px;padding:10px 14px;border-radius:24px}
+#wallet:before{content:"◆";font-size:13px;text-align:center;color:#fff7bb;background:#f3a51b;border:3px solid #ffe479;width:17px;height:17px;border-radius:50%}
+dialog{color:ivory;background:#193937;border:1px solid #ffffff44;border-radius:22px;padding:24px;width:min(390px,85vw)}
+dialog::backdrop{background:#10232188}
+h2{margin:0 0 18px}
+output{float:right;color:#ffdf94}
+input{width:100%;accent-color:#ffdf94;height:36px}
+form{display:flex;justify-content:space-between;margin-top:12px}
+#done{background:#ffe7ae;color:#303c32}
+@media(max-width:620px){#stats{flex-direction:column}#meter,#wallet{padding:6px 10px}}
 </style>
 <section id="intro"><h1>Infinity Walking</h1><small>МИЛЛИОН МЕТРОВ</small><button id="skip">Пропустить ›</button></section>
 <div id="hud" hidden>
-<div id="meter"><strong id="dist">0</strong> / 1 000 000 м<progress id="bar" max="1000000" value="0"></progress></div>
+<div id="stats"><div id="meter"><strong id="dist">0</strong> / 1 000 000 м<progress id="bar" max="1000000" value="0"></progress></div><div id="wallet" role="status" aria-label="Кошелёк">0</div></div>
 <div id="tip">Стик — ходьба · Свайп — обзор</div>
 <button id="auto">Автоход</button><div id="stick" aria-label="Стик движения"><b></b></div>
 <div id="tools">
+<button id="settings" aria-label="Настройки"><svg viewBox="0 0 24 24"><path d="M3 7h4m6 0h8M3 17h9m6 0h3"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></button>
 <button id="sound" aria-label="Выключить звук"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path class="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/><path class="mute" d="m16 9 6 6m0-6-6 6"/></svg></button>
 <button id="screen" aria-label="На весь экран"><svg viewBox="0 0 24 24"><path class="expand" d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/><path class="shrink" d="M9 3v6H3m12-6v6h6m0 6h-6v6m-6 0v-6H3"/></svg></button>
 </div>
 </div>
+<dialog id="options" aria-labelledby="title">
+<h2 id="title">Настройки</h2>
+<label for="speed">Чувствительность камеры</label><output id="percent" for="speed"></output>
+<input id="speed" type="range" min="25" max="250" step="5" value="100">
+<form method="dialog"><button type="button" id="reset">Сбросить</button><button id="done">Готово</button></form>
+</dialog>
 <section id="rotate">↻<br>Поверни телефон горизонтально</section>
 <script type="module" src="./game.js"></script>
 </html>

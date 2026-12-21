@@ -1,3 +1,4 @@
+import {setupCoins} from './coins.js'
 import * as T from './vendor/three.module.min.js'
 import {setupAudio} from './audio.js'
 let dirty=true
@@ -146,7 +147,22 @@ function begin(){
 }
 if(intro)begin()
 $('skip').onclick=begin
-setupAudio($('sound'))
+const updateCoins=setupCoins(scene,sections,goal,$('wallet'),setupAudio($('sound')))
+const options=$('options'),speed=$('speed')
+try{speed.value=localStorage.getItem('iw.sensitivity')||'100'}catch{}
+let sensitivity
+function adjust(){
+ sensitivity=speed.valueAsNumber/100
+ $('percent').textContent=speed.value+'%'
+ try{localStorage.setItem('iw.sensitivity',speed.value)}catch{}
+}
+adjust()
+speed.oninput=adjust
+$('reset').onclick=()=>{speed.value=100;adjust()}
+$('settings').onclick=()=>{
+ release();drag=null;holding=false
+ options.showModal()
+}
 const screenButton=$('screen')
 screenButton.hidden=!(document.fullscreenEnabled||document.webkitFullscreenEnabled)
 const fullscreen=()=>document.fullscreenElement||document.webkitFullscreenElement
@@ -202,6 +218,7 @@ function setAuto(value){
 }
 $('auto').onclick=()=>setAuto(!auto)
 onkeydown=e=>{
+ if(options.open)return
  if(e.code==='KeyW'||e.code==='ArrowUp')holding=true
  if(e.code==='Escape')begin()
 }
@@ -215,8 +232,8 @@ canvas.onpointerdown=e=>{
 }
 canvas.onpointermove=e=>{
  if(drag?.pointerId!==e.pointerId)return
- yaw-=(e.clientX-drag.clientX)*3/innerWidth
- pitch=T.MathUtils.clamp(pitch-(e.clientY-drag.clientY)*2/innerHeight,-1.1,1.1)
+ yaw-=(e.clientX-drag.clientX)*3*sensitivity/innerWidth
+ pitch=T.MathUtils.clamp(pitch-(e.clientY-drag.clientY)*2*sensitivity/innerHeight,-1.1,1.1)
  drag=e
 }
 canvas.onlostpointercapture=()=>drag=null
@@ -224,7 +241,7 @@ let previousView=""
 function frame(now){
  requestAnimationFrame(frame)
  const dt=Math.min(.5,(now-last)/1000);last=now
- if(innerHeight>innerWidth||document.hidden)return
+ if(innerHeight>innerWidth||document.hidden||options.open)return
  if(intro<6){
   intro+=dt
   $('intro').style.opacity=intro>5?'0':'1'
@@ -257,6 +274,7 @@ function frame(now){
  if(!dirty&&previousView===view)return
  dirty=false
  previousView=view
+ updateCoins(meters,x)
  renderer.render(scene,cam)
 }
 requestAnimationFrame(frame)

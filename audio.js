@@ -1,7 +1,7 @@
 // A slow, pentatonic score and a continuous bed of filtered wind.
 export function setupAudio(button) {
  const Context=window.AudioContext || window.webkitAudioContext
- if(!Context){button.hidden=true;return}
+ if(!Context){button.hidden=true;return ()=>{}}
  let ctx,master,interval,nextChord,nextBird,bar=0,muted=false
  try{muted=localStorage.getItem('iw.muted')==='yes'}catch{}
  function voice(hz,endHz,time,length,attack,volume){
@@ -79,4 +79,10 @@ export function setupAudio(button) {
  }
  document.addEventListener('visibilitychange',update)
  update()
+ return function chime(){
+  if(!ctx||muted)return
+  const t=ctx.currentTime
+  voice(880,880,t,.43,.009,.105)
+  voice(1318.51,1318.51,t+.075,.62,.012,.075)
+ }
 }
