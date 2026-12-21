@@ -1,3 +1,4 @@
+import {mountain} from './mountain.js'
 import {setupCoins} from './coins.js'
 import * as T from './vendor/three.module.min.js'
 import {setupAudio} from './audio.js'
@@ -41,6 +42,7 @@ const sky=new T.Mesh(new T.SphereGeometry(410,48,24),new T.ShaderMaterial({
  }`
 }))
 scene.add(sky)
+sky.add(mountain())
 let seed=777
 function rand(){ seed=seed*16807%2147483647;return seed/2147483647 }
 const box=new T.BoxGeometry(),rock=new T.DodecahedronGeometry(1),pine=new T.ConeGeometry(1,1,8),disc=new T.CircleGeometry(1,14)
@@ -105,7 +107,9 @@ scene.add(hills)
 const [hill,finishHills]=batch(hills)
 for(let i=0;i<40;i++){
  let a=i*.157
- hill(rock,0x647b89,Math.sin(a)*96,-5,Math.cos(a)*96,27,13+rand()*20,26)
+ const height=13+rand()*20
+ if(Math.cos(a)<-.7)continue
+ hill(rock,0x647b89,Math.sin(a)*96,-5,Math.cos(a)*96,27,height,26)
 }
 finishHills()
 // Recycle 40-metre sections around the camera.
@@ -237,7 +241,7 @@ canvas.onpointermove=e=>{
  drag=e
 }
 canvas.onlostpointercapture=()=>drag=null
-let previousView=""
+let previousView="",lastDraw=0,elapsed=0
 function frame(now){
  requestAnimationFrame(frame)
  const dt=Math.min(.5,(now-last)/1000);last=now
@@ -271,10 +275,12 @@ function frame(now){
  road.position.z=-Math.floor(meters/6)*6
  for(let i=0;i<8;i++)sections[i].position.z=-40*(i+8*Math.round((meters/40-i)/8))
  const view=[innerWidth,innerHeight,intro,meters,x,pitch,yaw].join(",")
- if(!dirty&&previousView===view)return
+ elapsed+=dt
+ if(!dirty&&previousView===view&&now-lastDraw<40)return
+ lastDraw=now
  dirty=false
  previousView=view
- updateCoins(meters,x)
+ updateCoins(meters,x,elapsed)
  renderer.render(scene,cam)
 }
 requestAnimationFrame(frame)

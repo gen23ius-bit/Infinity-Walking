@@ -29,7 +29,7 @@ export function setupCoins(scene,sections,goal,wallet,chime){
  part(new T.CylinderGeometry(.265,.265,.1,24).rotateX(Math.PI/2),0xf79d14)
  part(new T.BoxGeometry(.19,.19,.11).rotateZ(Math.PI/4),0xfff7be)
  const pose=new T.Object3D()
- return function update(meters,x){
+ return function update(meters,x,time){
   let count=0
   for(const group of sections){
    const section=-group.position.z/40
@@ -43,14 +43,16 @@ export function setupCoins(scene,sections,goal,wallet,chime){
      collect(section,bit)
      continue
     }
-    pose.position.set(lane,1.06,1-distance)
-    pose.rotation.y=.55*Math.sin(meters+distance)
+    pose.position.set(lane,1.06+.075*Math.sin(2*time+distance),1+(meters-distance))
+    pose.rotation.y=1.5*time+distance*.17
     pose.updateMatrix()
     for(const mesh of parts)mesh.setMatrixAt(count,pose.matrix)
     count++
    }
   }
   for(const mesh of parts){
+   // Keep instance transforms small enough to preserve the raised detail near 1,000 km.
+   mesh.position.z=-meters
    mesh.count=count
    mesh.instanceMatrix.needsUpdate=true
   }
