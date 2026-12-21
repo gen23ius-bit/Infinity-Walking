@@ -1,0 +1,149 @@
+import * as T from './vendor/three.module.min.js'
+
+// Bend the canopy more than the lower branches. All plants share the same gusts.
+export function windMaterial(clock){
+ const material=new T.MeshLambertMaterial({flatShading:true})
+ material.onBeforeCompile=shader=>{
+  shader.uniforms.windTime=clock
+  shader.vertexShader='uniform float windTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   vec3 p=(instanceMatrix*vec4(position,1.)).xyz;
+   float phase=p.x*.33+p.z*.15708-windTime*1.45;
+   float gust=sin(phase)+.35*sin(phase*2.3+windTime);
+   float sway=p.y*(.027+.15*(1.-smoothstep(.4,1.8,p.y)));
+   vec3 displacement=vec3(gust,0.,.38*cos(phase))*sway;
+   transformed+=inverse(mat3(instanceMatrix))*displacement;
+  `)
+ }
+ return material
+}
+
+const shadow=new T.CircleGeometry(1,12)
+const slope=new T.SphereGeometry(1,12,6)
+const bale=new T.CylinderGeometry(1,1,1,12)
+const tower=new T.CylinderGeometry(1.28,2,6,10)
+const roof=new T.ConeGeometry(2,2.4,10)
+const cream=0xffe2aa,wood=0x77432c,clay=0xb44d35
+export function landscape(group,j,side,add,batch,box,rock,leaf){
+ const kind=side<0?[3,6,5,1,7,4,0,2][j]:j
+ const village=kind===1||kind===4
+ const meadow=kind===0||kind===3||kind===6
+ const mill=kind===3
+ const open=kind!==2&&kind!==7
+ let seed=(kind+7)*317+j*63
+ const rand=()=> (seed=seed*16807%2147483647)/2147483647
+ const place=(shape,c,x,y,z,...args)=>add(shape,c,side*x,y,z,...args)
+ const block=(...args)=>place(box,...args)
+ for(let i=0;i<3;i++){
+  place(slope,[0x628367,0x85994c,0x557e69][i],64+rand()*14,-3,i*17-17,18,10+rand()*13,32)
+ }
+ if(!open)return false
+ const start=j===0&&side<0?15:8
+ const field=meadow?0x93b850:kind===5?0xdba545:0xe7bb58
+ block(field,(start+39)/2,.015,0,39-start,.065,39.8)
+ if(!meadow){
+  for(let i=0;i<33;i++){
+   block(i%2?0xdd9e3e:0xffd572,23.5,.14,i*1.2-19,30,.23,.9)
+  }
+  for(let i=0;i<6;i++){
+   const x=13+rand()*17,z=rand()*34-17
+   place(bale,0xd89133,x,.98,z,1,1.65,1,0,0,Math.PI/2)
+   place(bale,0xffce62,x-.84,.98,z,.81,.05,.81,0,0,Math.PI/2)
+  }
+ }else{
+  // Grazing flock, with a few lambs.
+  const heads=new T.InstancedMesh(rock,new T.MeshLambertMaterial({color:0x493d37,flatShading:true}),9)
+  const flock=[]
+  group.add(heads)
+  const pose=new T.Object3D()
+  const grazers=group.userData.grazers ??= []
+  grazers.push(time=>{
+   flock.forEach(({x,z,s,dir},i)=>{
+    const lift=T.MathUtils.smoothstep(Math.sin(time*.85+i*2.4),.18,.85)
+    pose.position.set(side*(x-.14),s*(.48+.87*lift),z+dir*s*1.13)
+    pose.rotation.x=dir*(lift-.8)
+    pose.scale.set(s*.45,s*.55,s*.46)
+    pose.updateMatrix()
+    heads.setMatrixAt(i,pose.matrix)
+   })
+   heads.instanceMatrix.needsUpdate=true
+  })
+  for(let i=0;i<9;i++){
+   const x=start+2+rand()*10,z=rand()*33-16,s=i%3?.62:.42
+   place(rock,0xfff6dc,x,s,z,s*.79,s*.76,s*1.2)
+   flock.push({x,z,s,dir:i%2?1:-1})
+   place(shadow,0x6a9144,x,.06,z,s,s*1.55,1,-Math.PI/2)
+   for(const a of [-1,1])for(const b of [-1,1])
+    block(0x4c3932,x+a*s*.39,s*.35,z+b*s*.63,.1,s*.7,.1)
+  }
+ }
+ if(j!==0||side>0){
+  for(let i=-6;i<=6;i++)block(0x976338,7,.53,i*3,.16,1.1,.16)
+  for(const y of [.42,.87])block(0xc28a52,7,y,0,.1,.12,36)
+ }
+ for(let i=0;i<12;i++){
+  const x=44+rand()*7,z=rand()*40-20,h=3+rand()*5
+  block(wood,x,h*.28,z,.35,h*.56,.35)
+  place(leaf,i%3?0x527932:0x9ba533,x,h*.7,z,1.6,h*.48,1.5)
+ }
+ if(village){
+  for(let i=0;i<5;i++){
+   const x=33+rand()*9,z=i*7.6-15,h=3+rand()*2
+   block(i%2?cream:0xf0ad75,x,h/2,z,5,h,5.6)
+   for(const sign of [-1,1]){
+    block(i%3?clay:0x3c5960,x+sign*1.4,h+.66,z,3.36,.3,6.3,0,0,-side*sign*.52)
+    block(0x344953,x-2.52,h*.61,z+sign*1.65,.12,1.26,.91)
+   }
+   block(wood,x-2.55,1,z,.16,2,1.13)
+   block(0x995442,x+1,h+1.62,z+1.6,.6,2.2,.62)
+   // Fill the triangular ends of the roof.
+   for(let n=0;n<6;n++)block(cream,x,h+.06+n*.235,z,4.25-n*.76,.25,5.6)
+  }
+ }
+ if(mill){
+  place(tower,cream,32,3,4,1,1,1)
+  place(roof,clay,32,7.1,4,1,1,1)
+  block(wood,30.2,1,4,.3,2,1)
+  const wheel=new T.Group()
+  wheel.position.set(side*29.8,5.7,4)
+  group.add(wheel)
+  const [blade,finish]=batch(wheel)
+  for(const sign of [-1,1]){
+   blade(box,wood,0,sign*2,0,.2,4,.16)
+   blade(box,wood,0,0,sign*2,.2,.16,4)
+   blade(box,cream,0,sign*2.7,sign*.39,.1,2.7,.72)
+   blade(box,cream,0,-sign*.39,sign*2.7,.1,.72,2.7)
+  }
+  blade(rock,wood,0,0,0,.42,.42,.42)
+  finish()
+  group.userData.wheel=wheel
+ }
+ return true
+}
+
+export function birds(scene){
+ const wing=new T.BufferGeometry()
+ wing.setAttribute('position',new T.Float32BufferAttribute([
+  0,0,-.28, 0,0,.28, .52,.1,0, .52,.1,0, 0,0,.28, 1,-.03,.17
+ ],3))
+ const flock=new T.InstancedMesh(wing,new T.MeshBasicMaterial({color:0x383c4a,side:T.DoubleSide}),14)
+ flock.frustumCulled=false
+ scene.add(flock)
+ const pose=new T.Object3D()
+ return (time,meters)=>{
+  flock.position.z=-meters
+  const angle=time*.115-.57
+  for(let i=0;i<7;i++){
+   const a=angle-i*.038,r=35+(i%2?1:-1)*i*1.45
+   pose.position.set(Math.sin(a)*r,13+Math.sin(i+time*.71)-i*.41,-Math.cos(a)*r)
+   for(let k=0;k<2;k++){
+    const side=k?1:-1
+    pose.rotation.set(0,-a-Math.PI/2,side*(.14+Math.sin(time*6+i)*.61*Math.max(0,Math.sin(time*.9+i*.3))),'YXZ')
+    pose.scale.set(side,1,1)
+    pose.updateMatrix()
+    flock.setMatrixAt(i*2+k,pose.matrix)
+   }
+  }
+  flock.instanceMatrix.needsUpdate=true
+ }
+}

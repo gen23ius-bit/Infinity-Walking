@@ -1,3 +1,4 @@
+import {birds,landscape,windMaterial} from './countryside.js'
 import {createStall,shopLocation} from './shop.js'
 import {mountain,approach} from './mountain.js'
 import {setupCoins} from './coins.js'
@@ -48,6 +49,8 @@ scene.add(summit)
 let seed=777
 function rand(){ seed=seed*16807%2147483647;return seed/2147483647 }
 const box=new T.BoxGeometry(),rock=new T.DodecahedronGeometry(1),pine=new T.ConeGeometry(1,1,8),disc=new T.CircleGeometry(1,14)
+const leaf=rock.clone(),windTime={value:0},foliage=windMaterial(windTime)
+const fly=birds(scene)
 function batch(parent){
  const sets=new Map()
  function add(g,c,x,y,z,w,h,d,rx=0,ry=0,rz=0){
@@ -58,7 +61,7 @@ function batch(parent){
  }
  function finish(){
   for(const [g,list] of sets){
-   const mesh=new T.InstancedMesh(g,new T.MeshLambertMaterial({flatShading:true}),list.length)
+   const mesh=new T.InstancedMesh(g,g===leaf||g===pine?foliage:new T.MeshLambertMaterial({flatShading:true}),list.length)
    list.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
    parent.add(mesh)
   }
@@ -120,9 +123,11 @@ for(let j=0;j<8;j++){
  const group=new T.Group(),[add,finish]=batch(group)
  for(let side of [-1,1]){
   add(box,0xc4ab7a,side*3.27,-.02,0,.57,.035,40)
+  const open=landscape(group,j,side,add,batch,box,rock,leaf)
   for(let i=0;i<32;i++){
    const z=19-(i%8)*5-rand()*2,x=side*((side>0&&i<8?7.5:5)+Math.floor(i/8)*6+rand()*3)
    if(j===0&&side<0&&z>-12&&z<5&&x>-14)continue
+   if(open&&(i>=8||Math.abs(z)<14))continue
    let h=4+rand()*6
    add(disc,0x657e46,x-1,-.012,z+.6,2.8,1.6,1,-Math.PI/2)
    add(box,0x694535,x,h*.25,z,.38,h*.5,.39)
@@ -130,14 +135,14 @@ for(let j=0;j<8;j++){
     for(let k=0;k<3;k++)add(pine,[0x245449,0x397453,0x568b55][k],x,h*(.46+k*.17),z,2.3-k*.47,h*.46,2.3-k*.47)
    }else{
     const c=[0x779e38,0x528837,0xdd9739,0x94ae3c][Math.floor(rand()*4)]
-    for(let k=-1;k<=1;k++)add(rock,c,x+k*1.12,h*.73-Math.abs(k),z+rand(),1.95,2.35,2,rand(),rand())
+    for(let k=-1;k<=1;k++)add(leaf,c,x+k*1.12,h*.73-Math.abs(k),z+rand(),1.95,2.35,2,rand(),rand())
    }
   }
   for(let i=0;i<180;i++){
    const x=side*(3.58+rand()*5),z=rand()*40-20
    if(j===0&&side<0&&z>-10&&z<-2)continue
    add(pine,rand()<.5?0x728c35:0xbac64e,x,.12,z,.13,.21+rand()*.45,.12,0,0,rand()-.5)
-   if(i%4===0)add(rock,i%8?0xffbb28:0xfff6cd,x,.34,z,.095,.085,.09)
+   if(i%4===0)add(leaf,i%8?0xffbb28:0xfff6cd,x,.34,z,.095,.085,.09)
   }
  }
  finish();scene.add(group);sections.push(group)
@@ -345,6 +350,12 @@ function frame(now){
  lastDraw=now
  dirty=false
  previousView=view
+ windTime.value=elapsed
+ fly(elapsed,meters)
+ for(const group of sections){
+  group.userData.grazers?.forEach(graze=>graze(elapsed))
+  if(group.userData.wheel)group.userData.wheel.rotation.x=elapsed*.38
+ }
  coins.update(meters,x,elapsed)
  renderer.render(scene,cam)
 }
