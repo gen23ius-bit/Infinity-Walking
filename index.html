@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Infinity Walking — Миллион метров</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#213532;color:ivory;font:600 14px system-ui;overflow:hidden}
+canvas{display:block}
+section{position:fixed;inset:0;display:grid;place-content:center;text-align:center}
+#intro{background:linear-gradient(#12272966,transparent 55%,#12272988);transition:opacity .7s;text-shadow:0 2px 14px #33221180}
+h1{font:italic 500 9vw Georgia;margin:0}
+small{letter-spacing:.36em;font-size:11px}
+button,#meter{background:#152c30aa;color:ivory;border:1px solid #ffffff50;border-radius:32px;padding:13px 21px;font:inherit;backdrop-filter:blur(10px)}
+button{cursor:pointer}
+#skip{position:absolute;right:5%;bottom:8%}
+#hud{position:fixed;inset:20px max(5%,env(safe-area-inset-right)) 23px max(5%,env(safe-area-inset-left));pointer-events:none}
+#hud button{position:absolute;bottom:0;pointer-events:auto}
+#meter{width:fit-content;font-variant-numeric:tabular-nums;border-radius:18px}
+strong{font-size:23px;color:#ffdf94}
+progress{display:block;height:4px;width:100%;margin:6px 0;appearance:none}
+progress::-webkit-progress-bar{background:#ffffff45}
+progress::-webkit-progress-value{background:#ffd47b}
+#walk{right:0;background:#ffe7ae;color:#303c32;font-size:17px;padding:21px 32px}
+#auto.on,#walk:active{background:#457660;color:white}
+#tip{position:absolute;bottom:10px;width:100%;text-align:center;text-shadow:0 1px 4px black;transition:opacity 1s}
+#rotate{display:none;background:#203832;z-index:4}
+@media(orientation:portrait){#rotate{display:grid}}
+</style>
+<section id="intro"><h1>Infinity Walking</h1><small>МИЛЛИОН МЕТРОВ</small><button id="skip">Пропустить ›</button></section>
+<div id="hud" hidden>
+<div id="meter"><strong id="dist">0</strong> / 1 000 000 м<progress id="bar" max="1000000" value="0"></progress></div>
+<div id="tip">Проведи по экрану, чтобы осмотреться</div>
+<button id="auto">Автоход</button><button id="walk">↑ Идти</button>
+</div>
+<section id="rotate">↻<br>Поверни телефон горизонтально</section>
+<script type="module" src="./game.js"></script>
+</html>

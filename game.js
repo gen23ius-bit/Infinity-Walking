@@ -1,0 +1,199 @@
+import * as T from './vendor/three.module.min.js'
+let dirty=true
+const $=id=>document.getElementById(id)
+const scene=new T.Scene(), cam=new T.PerspectiveCamera(65,1,.05,550)
+const renderer=new T.WebGLRenderer({antialias:false})
+document.body.append(renderer.domElement)
+function resize(){
+ dirty=true
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))
+ renderer.setSize(innerWidth,innerHeight)
+ cam.aspect=innerWidth/innerHeight
+ cam.updateProjectionMatrix()
+}
+window.onresize=resize
+resize()
+scene.fog=new T.FogExp2(0xffdcaf,.013)
+scene.add(new T.HemisphereLight(0xfff4de,0xc4a6ad,1.65))
+const sun=new T.DirectionalLight(0xffdfa1,2.05)
+sun.position.set(6,5,-3)
+scene.add(sun)
+const sky=new T.Mesh(new T.SphereGeometry(410,48,24),new T.ShaderMaterial({
+ side:T.BackSide,
+ vertexShader:`varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec3 v; void main(){
+ vec3 d=normalize(v);
+ float s=distance(d,normalize(vec3(.35,.215,-1.)));
+ vec3 c=mix(vec3(1.,.83,.66),vec3(.28,.66,.82),smoothstep(.01,.62,d.y));
+ c+=vec3(.39,.25,.09)*exp(-s*5.);
+ gl_FragColor=vec4(mix(vec3(1.,1.,.86),c,smoothstep(.047,.05,s)),1.);
+ }`
+}))
+scene.add(sky)
+let seed=777
+function rand(){ seed=seed*16807%2147483647;return seed/2147483647 }
+const box=new T.BoxGeometry(),rock=new T.DodecahedronGeometry(1),pine=new T.ConeGeometry(1,1,8),disc=new T.CircleGeometry(1,14)
+function batch(parent){
+ const sets=new Map()
+ function add(g,c,x,y,z,w,h,d,rx=0,ry=0,rz=0){
+  const o=new T.Object3D()
+  o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(rx,ry,rz);o.updateMatrix()
+  if(!sets.has(g))sets.set(g,[])
+  sets.get(g).push([o.matrix,new T.Color(c)])
+ }
+ function finish(){
+  for(const [g,list] of sets){
+   const mesh=new T.InstancedMesh(g,new T.MeshLambertMaterial({flatShading:true}),list.length)
+   list.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
+   parent.add(mesh)
+  }
+ }
+ return [add,finish]
+}
+const [put,bake]=batch(scene)
+// Cottage and garden
+put(box,0xf3bd80,-7,1.65,-7,6,3.3,5)
+for(let side of [-1,1]){
+ put(box,0x9c4335,-7+side*1.65,4.21,-7,4,.25,6,0,0,-side*.56)
+ put(box,0x623932,-7+side*2.86,1.7,-4.42,.23,3.4,.24)
+}
+for(let i=0;i<19;i++)put(box,0xd78d56,-7,3.32+i*.1,-7,6-i*.31,.108,5)
+put(box,0x864e40,-8.7,4.9,-7,.7,2.6,.7)
+put(box,0x5b3631,-8.7,6.2,-7,.88,.2,.88)
+put(box,0x324849,-6,1.18,-4.44,1.27,2.36,.2)
+put(rock,0xffdc77,-5.6,1,-4.3,.08,.08,.08)
+for(let x of [-8.85,-8.18])for(let y of [1.35,2.08]){
+ put(box,0x613e35,x,y,-4.41,.72,.78,.2)
+ put(box,0xffde87,x,y,-4.29,.59,.63,.06)
+}
+put(box,0x996345,-6,.13,-4,2,.26,1)
+put(box,0xd7b588,-4.6,.015,-2.95,3.8,.024,1.6)
+for(let i=0;i<14;i++)put(box,0xffdfac,-4,.56,-5-i*1.2,.15,1.12,.16)
+for(let y of [.35,.84])put(box,0xefc492,-4,y,-12.8,.12,.12,16)
+bake()
+const surface=document.createElement('canvas')
+surface.width=surface.height=512
+const ctx=surface.getContext('2d')
+ctx.fillStyle='#585662';ctx.fillRect(0,0,512,512)
+for(let i=0;i<65000;i++){
+ ctx.fillStyle=rand()<.5?'#11112233':'#ede6d922'
+ ctx.fillRect(rand()*512,rand()*512,rand()*2+1,rand()*2+1)
+}
+ctx.fillStyle='#ffefcebb'
+for(let x of [12,495])ctx.fillRect(x,0,5,512)
+ctx.fillRect(252,0,8,206)
+const map=new T.CanvasTexture(surface)
+map.colorSpace=T.SRGBColorSpace
+map.wrapT=T.RepeatWrapping;map.repeat.y=48;map.anisotropy=4
+const road=new T.Mesh(new T.PlaneGeometry(6,288),new T.MeshLambertMaterial({map}))
+road.rotation.x=-Math.PI/2;scene.add(road)
+const ground=new T.Mesh(new T.PlaneGeometry(500,500),new T.MeshLambertMaterial({color:0x99b454}))
+ground.rotation.x=-Math.PI/2;ground.position.y=-.025;scene.add(ground)
+const hills=new T.Group()
+scene.add(hills)
+const [hill,finishHills]=batch(hills)
+for(let i=0;i<40;i++){
+ let a=i*.157
+ hill(rock,0x647b89,Math.sin(a)*96,-5,Math.cos(a)*96,27,13+rand()*20,26)
+}
+finishHills()
+// Recycle 40-metre sections around the camera.
+const sections=[]
+for(let j=0;j<8;j++){
+ const group=new T.Group(),[add,finish]=batch(group)
+ for(let side of [-1,1]){
+  add(box,0xc4ab7a,side*3.27,-.02,0,.57,.035,40)
+  for(let i=0;i<32;i++){
+   const z=19-(i%8)*5-rand()*2,x=side*(5+Math.floor(i/8)*6+rand()*3)
+   if(j===0&&side<0&&z>-12&&z<5&&x>-14)continue
+   let h=4+rand()*6
+   add(disc,0x657e46,x-1,-.012,z+.6,2.8,1.6,1,-Math.PI/2)
+   add(box,0x694535,x,h*.25,z,.38,h*.5,.39)
+   if(rand()<.48){
+    for(let k=0;k<3;k++)add(pine,[0x245449,0x397453,0x568b55][k],x,h*(.46+k*.17),z,2.3-k*.47,h*.46,2.3-k*.47)
+   }else{
+    const c=[0x779e38,0x528837,0xdd9739,0x94ae3c][Math.floor(rand()*4)]
+    for(let k=-1;k<=1;k++)add(rock,c,x+k*1.12,h*.73-Math.abs(k),z+rand(),1.95,2.35,2,rand(),rand())
+   }
+  }
+  for(let i=0;i<180;i++){
+   const x=side*(3.58+rand()*5),z=rand()*40-20
+   if(j===0&&side<0&&z>-10&&z<-2)continue
+   add(pine,rand()<.5?0x728c35:0xbac64e,x,.12,z,.13,.21+rand()*.45,.12,0,0,rand()-.5)
+   if(i%4===0)add(rock,i%8?0xffbb28:0xfff6cd,x,.34,z,.095,.085,.09)
+  }
+ }
+ finish();scene.add(group);sections.push(group)
+}
+const goal=1e6,key='iw.metres'
+let meters=0
+try{meters=Math.min(goal,Math.max(0,Number(localStorage.getItem(key))||0))}catch{}
+let intro=meters?6:0,holding=false,auto=false,yaw=0,pitch=0,drag,last=performance.now(),shown=-1
+function save(){try{localStorage.setItem(key,meters)}catch{}}
+function begin(){
+ intro=6;$('intro').hidden=true;$('intro').style.display='none';$('hud').hidden=false
+ setTimeout(()=>$('tip').style.opacity=0,5200)
+}
+if(intro)begin()
+$('skip').onclick=begin
+$('walk').onpointerdown=e=>{
+ $('walk').setPointerCapture(e.pointerId)
+ holding=true
+}
+$('walk').onlostpointercapture=()=>holding=false
+$('auto').onclick=()=>{
+ auto=!auto;$('auto').classList.toggle('on',auto)
+ $('auto').textContent=auto?'Ⅱ Пауза':'Автоход'
+}
+onkeydown=e=>{
+ if(e.code==='KeyW'||e.code==='ArrowUp')holding=true
+ if(e.code==='Escape')begin()
+}
+onkeyup=e=>{if(e.code==='KeyW'||e.code==='ArrowUp')holding=false}
+window.onblur=()=>{holding=false;save()}
+window.onpagehide=save
+document.onvisibilitychange=()=>{last=performance.now();save()}
+const canvas=renderer.domElement
+canvas.onpointerdown=e=>{
+ canvas.setPointerCapture(e.pointerId);drag=e
+}
+canvas.onpointermove=e=>{
+ if(drag?.pointerId!==e.pointerId)return
+ yaw-=(e.clientX-drag.clientX)*3/innerWidth
+ pitch=T.MathUtils.clamp(pitch-(e.clientY-drag.clientY)*2/innerHeight,-1.1,1.1)
+ drag=e
+}
+canvas.onlostpointercapture=()=>drag=null
+let previousView=""
+function frame(now){
+ requestAnimationFrame(frame)
+ const dt=Math.min(.5,(now-last)/1000);last=now
+ if(innerHeight>innerWidth||document.hidden)return
+ if(intro<6){
+  intro+=dt
+  $('intro').style.opacity=intro>5?'0':'1'
+  if(intro>=6)begin()
+ }else if(auto||holding)meters=Math.min(goal,meters+dt*1.65)
+ if(shown!==Math.floor(meters)){
+  shown=Math.floor(meters);$('dist').textContent=shown.toLocaleString('ru-RU')
+  $('bar').value=shown;save()
+  if(shown===goal){
+   $('tip').textContent='Миллион метров пройден!'
+   $('tip').style.setProperty('opacity','1','important')
+   $('auto').hidden=$('walk').hidden=true
+  }
+ }
+ const t=1-T.MathUtils.smoothstep(intro,0,6)
+ const start=Math.max(0,1-meters/9)
+ cam.position.set(-1.48*start+4*t,1.64+t*5+Math.sin(meters*7)*.034,1-meters+8*t)
+ cam.rotation.set(pitch-.065-.29*t,yaw+.39*start+.27*t,0,'YXZ')
+ sky.position.copy(cam.position);hills.position.z=ground.position.z=-meters
+ road.position.z=-Math.floor(meters/6)*6
+ for(let i=0;i<8;i++)sections[i].position.z=-40*(i+8*Math.round((meters/40-i)/8))
+ const view=[innerWidth,innerHeight,intro,meters,pitch,yaw].join(",")
+ if(!dirty&&previousView===view)return
+ dirty=false
+ previousView=view
+ renderer.render(scene,cam)
+}
+requestAnimationFrame(frame)
