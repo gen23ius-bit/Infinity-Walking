@@ -9,12 +9,25 @@ export function setupCoins(scene,sections,goal,wallet,chime){
  for(let i=0;i<collected.length;i++){
   for(let bits=mask(i);bits;bits&=bits-1)total++
  }
- wallet.textContent=total.toLocaleString('ru-RU')
+ // The purchase receipt records both ownership and the amount spent.
+ const price=30
+ let paid=0
+ try{paid=Number(localStorage.getItem('iw.shoes'))||0}catch{}
+ function refresh(){wallet.textContent=(total-paid).toLocaleString('ru-RU')}
+ refresh()
+ function buy(){
+  if(paid||total<price)return
+  paid=price
+  try{localStorage.setItem('iw.shoes',String(paid))}catch{}
+  refresh()
+  chime()
+ }
  function collect(section,bit){
   const digit=(mask(section)|bit).toString(16)
   collected=collected.slice(0,section).padEnd(section,'0')+digit+collected.slice(section+1)
   try{localStorage.setItem('iw.coins',collected)}catch{}
-  wallet.textContent=(++total).toLocaleString('ru-RU')
+  total++
+  refresh()
   wallet.animate([{transform:'scale(1.18)',background:'#aa731a'},{}],{duration:350})
   chime()
  }
@@ -29,7 +42,7 @@ export function setupCoins(scene,sections,goal,wallet,chime){
  part(new T.CylinderGeometry(.265,.265,.1,24).rotateX(Math.PI/2),0xf79d14)
  part(new T.BoxGeometry(.19,.19,.11).rotateZ(Math.PI/4),0xfff7be)
  const pose=new T.Object3D()
- return function update(meters,x,time){
+ function update(meters,x,time){
   let count=0
   for(const group of sections){
    const section=-group.position.z/40
@@ -57,4 +70,5 @@ export function setupCoins(scene,sections,goal,wallet,chime){
    mesh.instanceMatrix.needsUpdate=true
   }
  }
+ return {update,buy,price,get balance(){return total-paid},get equipped(){return paid>0}}
 }

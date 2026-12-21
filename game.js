@@ -1,3 +1,4 @@
+import {createStall,shopLocation} from './shop.js'
 import {mountain,approach} from './mountain.js'
 import {setupCoins} from './coins.js'
 import * as T from './vendor/three.module.min.js'
@@ -120,7 +121,7 @@ for(let j=0;j<8;j++){
  for(let side of [-1,1]){
   add(box,0xc4ab7a,side*3.27,-.02,0,.57,.035,40)
   for(let i=0;i<32;i++){
-   const z=19-(i%8)*5-rand()*2,x=side*(5+Math.floor(i/8)*6+rand()*3)
+   const z=19-(i%8)*5-rand()*2,x=side*((side>0&&i<8?7.5:5)+Math.floor(i/8)*6+rand()*3)
    if(j===0&&side<0&&z>-12&&z<5&&x>-14)continue
    let h=4+rand()*6
    add(disc,0x657e46,x-1,-.012,z+.6,2.8,1.6,1,-Math.PI/2)
@@ -177,7 +178,27 @@ function begin(){
 }
 if(intro)begin()
 $('skip').onclick=begin
-const updateCoins=setupCoins(scene,sections,goal,$('wallet'),setupAudio($('sound')))
+const coins=setupCoins(scene,sections,goal,$('wallet'),setupAudio($('sound')))
+const stall=createStall(batch,box,rock)
+scene.add(stall)
+const shop=$('shop'),visit=$('visit'),buy=$('buy')
+const boost=15
+function showProduct(){
+ $('funds').textContent='В кошельке — '+coins.balance.toLocaleString('ru-RU')+' мон.'
+ $('benefit').textContent='Скорость ходьбы и автохода +'+boost+'%'
+ buy.disabled=coins.equipped||coins.balance<coins.price
+ buy.textContent=coins.equipped?'Надеты ✓':'Купить за '+coins.price+' мон.'
+ $('shortfall').textContent=!coins.equipped&&buy.disabled?'Не хватает ещё '+(coins.price-coins.balance)+' мон.':''
+}
+visit.onclick=()=>{
+ release();drag=null;holding=false
+ showProduct()
+ shop.showModal()
+}
+buy.onclick=()=>{
+ coins.buy()
+ showProduct()
+}
 const options=$('options'),speed=$('speed')
 try{speed.value=localStorage.getItem('iw.sensitivity')||'100'}catch{}
 let sensitivity
@@ -248,7 +269,7 @@ function setAuto(value){
 }
 $('auto').onclick=()=>setAuto(!auto)
 onkeydown=e=>{
- if(options.open)return
+ if(options.open||shop.open)return
  if(e.code==='KeyW'||e.code==='ArrowUp')holding=true
  if(e.code==='Escape')begin()
 }
@@ -271,13 +292,13 @@ let previousView="",lastDraw=0,elapsed=0
 function frame(now){
  requestAnimationFrame(frame)
  const dt=Math.min(.5,(now-last)/1000);last=now
- if(innerHeight>innerWidth||document.hidden||options.open)return
+ if(innerHeight>innerWidth||document.hidden||options.open||shop.open)return
  if(intro<6){
   intro+=dt
   $('intro').style.opacity=intro>5?'0':'1'
   if(intro>=6)begin()
  }else if(meters<goal){
-  const step=dt*1.65
+  const step=dt*1.65*(coins.equipped?1+boost/100:1)
   const angle=yaw+.39*Math.max(0,1-meters/9)
   const ahead=auto||holding?1:forward*Math.cos(angle)+sideways*Math.sin(angle)
   const across=auto||holding?0:sideways*Math.cos(angle)-forward*Math.sin(angle)
@@ -310,13 +331,21 @@ function frame(now){
   // Leave a clearing around the marker and keep trees out of the cliff.
   section.visible=section.position.z>-goal
  }
+ const location=shopLocation(meters)
+ stall.visible=Math.abs(location-meters)<115
+ stall.position.set(4.72,0,1-location)
+ visit.hidden=Math.abs(location-meters)>10
+ if(!visit.hidden&&visit.dataset.location!==String(location)){
+  visit.dataset.location=location
+  visit.textContent='Лавка · '+location.toLocaleString('ru-RU')+' м'
+ }
  const view=[innerWidth,innerHeight,intro,meters,x,pitch,yaw].join(",")
  elapsed+=dt
  if(!dirty&&previousView===view&&now-lastDraw<40)return
  lastDraw=now
  dirty=false
  previousView=view
- updateCoins(meters,x,elapsed)
+ coins.update(meters,x,elapsed)
  renderer.render(scene,cam)
 }
 requestAnimationFrame(frame)
