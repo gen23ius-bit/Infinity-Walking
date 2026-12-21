@@ -48,6 +48,7 @@ const sky=new T.Mesh(new T.SphereGeometry(410,48,24),new T.ShaderMaterial({
 }))
 scene.add(sky)
 const summit=mountain()
+summit.frustumCulled=false
 scene.add(summit)
 let seed=777
 function rand(){ seed=seed*16807%2147483647;return seed/2147483647 }
@@ -114,16 +115,8 @@ const road=new T.Mesh(new T.PlaneGeometry(6,288),new T.MeshLambertMaterial({map}
 road.rotation.x=-Math.PI/2;scene.add(road)
 const ground=new T.Mesh(new T.PlaneGeometry(500,500),new T.MeshLambertMaterial({color:0x99b454}))
 ground.rotation.x=-Math.PI/2;ground.position.y=-.025;scene.add(ground)
-const hills=new T.Group()
-scene.add(hills)
-const [hill,finishHills]=batch(hills)
-for(let i=0;i<40;i++){
- let a=i*.157
- const height=13+rand()*20
- if(Math.cos(a)<-.7)continue
- hill(rock,0x647b89,Math.sin(a)*96,-5,Math.cos(a)*96,27,height,26)
-}
-finishHills()
+// Keep the existing forest seed after removing the camera-following hills.
+for(let i=0;i<40;i++)rand()
 // Recycle 40-metre sections around the camera.
 const sections=[]
 for(let j=0;j<8;j++){
@@ -333,10 +326,12 @@ function frame(now){
  const arrival=T.MathUtils.smoothstep(meters,goal-28,goal)
  cam.rotation.set(Math.min(1.45,pitch-.065-.29*t+.32*arrival),yaw+.39*start+.27*t,0,'YXZ')
  const offset=approach(meters,goal)
- summit.position.z=cam.position.z+offset
- summit.material.uniforms.clarity.value=.96*T.MathUtils.smoothstep(offset,30,162)
+ const uniforms=summit.material.uniforms
+ uniforms.depth.value=-offset+8*t
+ uniforms.parallax.value=T.MathUtils.smoothstep(offset,45,112)
+ uniforms.clarity.value=.96*T.MathUtils.smoothstep(offset,30,162)
  foot.visible=goal-meters<125
- sky.position.copy(cam.position);hills.position.z=ground.position.z=-meters
+ sky.position.copy(cam.position);ground.position.z=-meters
  road.position.z=Math.max(Math.floor((144-goal)/6)*6,-Math.floor(meters/6)*6)
  for(let i=0;i<8;i++){
   const section=sections[i]

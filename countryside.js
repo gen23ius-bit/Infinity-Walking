@@ -153,15 +153,39 @@ export function birds(scene){
  flock.frustumCulled=false
  scene.add(flock)
  const pose=new T.Object3D()
+ flock.visible=false
+ let nextFlight=0,start,direction,drift,speed,altitude
  return (time,meters)=>{
-  flock.position.z=-meters
-  const angle=time*.115-.57
-  for(let i=0;i<7;i++){
-   const a=angle-i*.038,r=35+(i%2?1:-1)*i*1.45
-   pose.position.set(Math.sin(a)*r,13+Math.sin(i+time*.71)-i*.41,-Math.cos(a)*r)
+  if(time<nextFlight)return
+  if(!flock.visible){
+   // Anchor the crossing once. Walking or stopping cannot drag a flock along.
+   flock.position.z=-meters-40-Math.random()*21
+   direction=Math.random()<.5?-1:1
+   drift=Math.random()*5-2.5
+   speed=8+Math.random()*5
+   altitude=14+Math.random()*5
+   start=time
+   flock.count=2*(2+Math.floor(Math.random()*6))
+   flock.visible=true
+  }
+  const travel=(time-start)*speed-115
+  if(travel>130){
+   flock.visible=false
+   nextFlight=time+12+Math.random()*25
+   return
+  }
+  const heading=Math.atan2(-direction*speed,-drift)
+  for(let i=0;i<flock.count/2;i++){
+   const row=Math.ceil(i/2)
+   const x=travel-row*2.2+.45*Math.sin(time*.76+i)
+   const z=drift*x/speed+(i%2?1:-1)*row*2.65
+   const y=altitude+.55*Math.sin(time*.83+i)+i*.23+12*T.MathUtils.smoothstep(Math.abs(x),35,75)
+   pose.position.set(direction*x,y,z)
+   const flutter=Math.sin(time*(14+i*.31)+i)*.58
+   const glide=T.MathUtils.smoothstep(Math.sin(time*1.7+i*.6),-.6,.4)
    for(let k=0;k<2;k++){
     const side=k?1:-1
-    pose.rotation.set(0,-a-Math.PI/2,side*(.14+Math.sin(time*6+i)*.61*Math.max(0,Math.sin(time*.9+i*.3))),'YXZ')
+    pose.rotation.set(0,heading,side*(.12+flutter*glide),'YXZ')
     pose.scale.set(side,1,1)
     pose.updateMatrix()
     flock.setMatrixAt(i*2+k,pose.matrix)

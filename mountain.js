@@ -1,10 +1,12 @@
 import * as T from './vendor/three.module.min.js'
 
 // Most of the approach happens in the final few hundred metres.
-// The slope reaches one metre per step at the foot of the mountain.
+// Inside the last 50 metres the cliff and the road share ordinary world space.
 export function approach(meters,goal){
  const remaining=goal-meters
- return 26*meters/goal+26*Math.exp(-remaining/12000)+110*Math.exp(-remaining/110)
+ if(remaining<=50)return 162-remaining
+ const extra=remaining-50
+ return 26*meters/(goal-50)+26*Math.exp(-extra/12000)+60*Math.exp(-extra/60)
 }
 
 export function mountain(){
@@ -59,14 +61,17 @@ export function mountain(){
  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  geometry.setAttribute('clearColor',new T.Float32BufferAttribute(clearColors,3))
  return new T.Mesh(geometry,new T.ShaderMaterial({
-  side:T.DoubleSide,vertexColors:true,uniforms:{clarity:{value:0}},
+  side:T.DoubleSide,vertexColors:true,uniforms:{clarity:{value:0},depth:{value:0},parallax:{value:0}},
   vertexShader:`
    attribute vec3 clearColor;
-   uniform float clarity;
+   uniform float clarity,depth,parallax;
    varying vec3 shade;
    void main(){
     shade=mix(color,clearColor,clarity);
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    // Compress distant scenery into the camera frustum. Keep the peak
+    // stable during head bob and lateral steps, restoring parallax up close.
+    vec3 eye=vec3(cameraPosition.x*parallax,mix(1.64,cameraPosition.y,parallax),depth);
+    gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(position-eye),1.);
    }`,
   fragmentShader:`
    varying vec3 shade;
