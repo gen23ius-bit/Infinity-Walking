@@ -1,7 +1,8 @@
 import * as T from './vendor/three.module.min.js'
+import {setupAudio} from './audio.js'
 let dirty=true
 const $=id=>document.getElementById(id)
-const scene=new T.Scene(), cam=new T.PerspectiveCamera(65,1,.05,550)
+const scene=new T.Scene(), cam=new T.PerspectiveCamera(65,1,.25,550)
 const renderer=new T.WebGLRenderer({antialias:false})
 document.body.append(renderer.domElement)
 function resize(){
@@ -13,7 +14,16 @@ function resize(){
 }
 window.onresize=resize
 resize()
-scene.fog=new T.FogExp2(0xffdcaf,.013)
+// Even at the screen edges, reach opaque mist before the nearest
+// recycled section (~135 m) or the ends of the asphalt (~137 m).
+// Interpolate the position, then measure distance per pixel. The road
+// and ground planes have no vertices near the player.
+for(const chunk of ['fog_pars_vertex','fog_pars_fragment']){
+ T.ShaderChunk[chunk]=T.ShaderChunk[chunk].replace('float vFogDepth','vec3 vFogPosition')
+}
+T.ShaderChunk.fog_vertex='#ifdef USE_FOG\n vFogPosition = mvPosition.xyz;\n#endif'
+T.ShaderChunk.fog_fragment=T.ShaderChunk.fog_fragment.replaceAll('vFogDepth','length(vFogPosition)')
+scene.fog=new T.Fog(0xffdcaf,15,106)
 scene.add(new T.HemisphereLight(0xfff4de,0xc4a6ad,1.65))
 const sun=new T.DirectionalLight(0xffdfa1,2.05)
 sun.position.set(6,5,-3)
@@ -136,23 +146,69 @@ function begin(){
 }
 if(intro)begin()
 $('skip').onclick=begin
-$('walk').onpointerdown=e=>{
- $('walk').setPointerCapture(e.pointerId)
- holding=true
+setupAudio($('sound'))
+const screenButton=$('screen')
+screenButton.hidden=!(document.fullscreenEnabled||document.webkitFullscreenEnabled)
+const fullscreen=()=>document.fullscreenElement||document.webkitFullscreenElement
+function syncScreen(){
+ screenButton.classList.toggle('full',!!fullscreen())
+ screenButton.setAttribute('aria-label',fullscreen()?'Выйти из полного экрана':'На весь экран')
+ resize()
 }
-$('walk').onlostpointercapture=()=>holding=false
-$('auto').onclick=()=>{
- auto=!auto;$('auto').classList.toggle('on',auto)
+document.addEventListener('fullscreenchange',syncScreen)
+document.addEventListener('webkitfullscreenchange',syncScreen)
+screenButton.onclick=async()=>{
+ const root=document.documentElement
+ try{
+  if(fullscreen())await (document.exitFullscreen||document.webkitExitFullscreen).call(document)
+  else await (root.requestFullscreen||root.webkitRequestFullscreen).call(root)
+ }catch{
+  $('tip').textContent='Браузер заблокировал полный экран'
+  $('tip').style.opacity=1
+  setTimeout(()=>$('tip').style.opacity=0,3000)
+ }
+}
+const stick=$('stick')
+let pointer,forward=0,sideways=0,x=meters?0:-1.48
+function release(){
+ pointer=undefined
+ forward=sideways=0
+ stick.firstElementChild.style.transform=''
+}
+function steer(e){
+ if(pointer!==e.pointerId)return
+ const rect=stick.getBoundingClientRect(),r=rect.width/2
+ const dx=e.clientX-rect.left-r,dy=e.clientY-rect.top-r
+ const distance=Math.hypot(dx,dy),scale=Math.min(1,r*.58/(distance||1))
+ stick.firstElementChild.style.transform='translate('+dx*scale+'px,'+dy*scale+'px)'
+ const speed=T.MathUtils.clamp((distance/r-.12)/.46,0,1)
+ forward=-dy*speed/(distance||1)
+ sideways=dx*speed/(distance||1)
+ if(speed&&auto)setAuto(false)
+}
+stick.onpointerdown=e=>{
+ if(pointer!==undefined)return
+ pointer=e.pointerId
+ stick.setPointerCapture(pointer)
+ steer(e)
+}
+stick.onpointermove=steer
+stick.onpointercancel=stick.onpointerup=stick.onlostpointercapture=e=>{
+ if(pointer===e.pointerId)release()
+}
+function setAuto(value){
+ auto=value;$('auto').classList.toggle('on',auto)
  $('auto').textContent=auto?'Ⅱ Пауза':'Автоход'
 }
+$('auto').onclick=()=>setAuto(!auto)
 onkeydown=e=>{
  if(e.code==='KeyW'||e.code==='ArrowUp')holding=true
  if(e.code==='Escape')begin()
 }
 onkeyup=e=>{if(e.code==='KeyW'||e.code==='ArrowUp')holding=false}
-window.onblur=()=>{holding=false;save()}
+window.onblur=()=>{holding=false;release();drag=null;save()}
 window.onpagehide=save
-document.onvisibilitychange=()=>{last=performance.now();save()}
+document.onvisibilitychange=()=>{last=performance.now();release();holding=false;drag=null;save()}
 const canvas=renderer.domElement
 canvas.onpointerdown=e=>{
  canvas.setPointerCapture(e.pointerId);drag=e
@@ -173,24 +229,31 @@ function frame(now){
   intro+=dt
   $('intro').style.opacity=intro>5?'0':'1'
   if(intro>=6)begin()
- }else if(auto||holding)meters=Math.min(goal,meters+dt*1.65)
+ }else if(meters<goal){
+  const step=dt*1.65
+  const angle=yaw+.39*Math.max(0,1-meters/9)
+  const ahead=auto||holding?1:forward*Math.cos(angle)+sideways*Math.sin(angle)
+  const across=auto||holding?0:sideways*Math.cos(angle)-forward*Math.sin(angle)
+  meters=T.MathUtils.clamp(meters+step*ahead,0,goal)
+  x=T.MathUtils.clamp(x+step*across,-2.76,2.76)
+ }
  if(shown!==Math.floor(meters)){
   shown=Math.floor(meters);$('dist').textContent=shown.toLocaleString('ru-RU')
   $('bar').value=shown;save()
   if(shown===goal){
    $('tip').textContent='Миллион метров пройден!'
    $('tip').style.setProperty('opacity','1','important')
-   $('auto').hidden=$('walk').hidden=true
+   $('auto').hidden=$('stick').hidden=true
   }
  }
  const t=1-T.MathUtils.smoothstep(intro,0,6)
  const start=Math.max(0,1-meters/9)
- cam.position.set(-1.48*start+4*t,1.64+t*5+Math.sin(meters*7)*.034,1-meters+8*t)
+ cam.position.set(x+4*t,1.64+t*5+Math.sin(meters*7)*.034,1-meters+8*t)
  cam.rotation.set(pitch-.065-.29*t,yaw+.39*start+.27*t,0,'YXZ')
  sky.position.copy(cam.position);hills.position.z=ground.position.z=-meters
  road.position.z=-Math.floor(meters/6)*6
  for(let i=0;i<8;i++)sections[i].position.z=-40*(i+8*Math.round((meters/40-i)/8))
- const view=[innerWidth,innerHeight,intro,meters,pitch,yaw].join(",")
+ const view=[innerWidth,innerHeight,intro,meters,x,pitch,yaw].join(",")
  if(!dirty&&previousView===view)return
  dirty=false
  previousView=view
