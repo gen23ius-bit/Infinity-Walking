@@ -83,6 +83,7 @@ export function setupCoins(scene,sections,goal,wallet,chime){
  function update(meters,x,time,riding=false){
   let count=0
   for(const group of sections){
+   if(!group.visible)continue
    const section=-group.position.z/40
    if(section<0)continue
    for(let i=0;i<4;i++){

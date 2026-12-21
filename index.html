@@ -88,11 +88,22 @@ form{display:flex;justify-content:space-between;margin-top:12px}
 #monitor,#monitor *,#shop,#shop *{touch-action:pan-y}
 @media(max-height:355px){#perks button{padding:5px 10px}#shop,#monitor{padding:10px 14px}}
 @media(max-width:670px){#stats{flex-direction:column}#hud #tools button{padding:8px}}
+#hud #returnRoad{left:0;bottom:calc(clamp(94px,32vh,142px) + 9px);padding:9px 13px}
+#hud #talk{left:50%;transform:translateX(-50%);background:#ffe7ae;color:#203c35}
+#hud:has(#returnRoad:not([hidden])) #tip,#hud:has(#talk:not([hidden])) #tip{display:none}
+#dialogue{width:min(460px,90vw);padding:17px;touch-action:pan-y}
+#dialogue *{touch-action:pan-y}
+#dialogue h2{font-size:18px;color:#ffe7ae;margin:0}
+#dialogue p{line-height:1.45}
+#dialogue button{padding:9px 13px;margin:2px}
+#dialogue form{justify-content:flex-end;margin:4px 0 0}
+@media(max-height:355px){#hud #returnRoad{bottom:0;left:115px}#hud #talk{bottom:50px}}
 </style>
 <section id="intro"><h1>Infinity Walking</h1><small>МИЛЛИОН МЕТРОВ</small><button id="skip">Пропустить ›</button></section>
 <div id="hud" hidden>
 <div id="stats"><div id="meter"><strong id="dist">0</strong> / 1 000 000 м<progress id="bar" max="1000000" value="0"></progress></div><div id="wallet" role="status" aria-label="Кошелёк">0</div></div>
 <div id="tip">Стик — ходьба · Свайп — обзор</div>
+<button hidden id="returnRoad">К дороге</button><button hidden id="talk">Поговорить</button>
 <button hidden id="visit">Лавка</button><button id="run" aria-label="Удерживай для бега"><span id="pace">Бег ×2</span><progress id="energy" max="100" value="100" aria-label="Выносливость"></progress></button><button id="auto">Автоход</button><div id="stick" aria-label="Стик движения"><b></b></div>
 <div id="traffic" hidden><span id="notice"></span><div id="offer" hidden><button id="takeRide">Поехали</button> <button id="skipRide">Пропустить</button></div></div>
 <div id="tools">
@@ -102,6 +113,11 @@ form{display:flex;justify-content:space-between;margin-top:12px}
 <button id="screen" aria-label="На весь экран"><svg viewBox="0 0 24 24"><path class="expand" d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/><path class="shrink" d="M9 3v6H3m12-6v6h6m0 6h-6v6m-6 0v-6H3"/></svg></button>
 </div>
 </div>
+<dialog id="dialogue" aria-labelledby="speaker">
+<h2 id="speaker"></h2><p id="answer" aria-live="polite"></p>
+<button id="ask1"></button><button id="ask2"></button>
+<form method="dialog"><button>До встречи!</button></form>
+</dialog>
 <dialog id="monitor"><form method="dialog"><button>Готово</button></form><h2>Улучшения</h2><div id="perks"></div></dialog>
 <dialog id="shop" aria-labelledby="product">
 <div id="products"><button id="shoes">Кроссовки</button><button id="training">Выносливость</button><button id="charm">Харизма</button><button id="reflex">Реакция</button></div>

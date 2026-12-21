@@ -1,3 +1,5 @@
+import {layout,walk} from './explore.js'
+import {dialogue} from './conversations.js'
 import {butterflies,verge} from './verge.js'
 import {traffic,vehicle} from './traffic.js'
 import {stamina} from './stamina.js'
@@ -122,15 +124,17 @@ ground.rotation.x=-Math.PI/2;ground.position.y=-.025;scene.add(ground)
 for(let i=0;i<40;i++)rand()
 // Recycle 40-metre sections around the camera.
 const sections=[]
-for(let j=0;j<8;j++){
+for(let j=0;j<16;j++){
  const group=new T.Group(),[add,finish]=batch(group)
+ group.userData.blocks=[]
  for(let side of [-1,1]){
   add(box,0xc4ab7a,side*3.27,-.02,0,.57,.035,40)
-  const open=landscape(group,j,side,add,batch,box,rock,leaf)
+  const open=landscape(group,j,side,add,batch,box,rock,leaf,flower)
   for(let i=0;i<32;i++){
    const z=19-(i%8)*5-rand()*2,x=side*((side>0&&i<8?7.5:5)+Math.floor(i/8)*6+rand()*3)
    if(j===0&&side<0&&z>-12&&z<5&&x>-14)continue
    if(open&&(i>=8||Math.abs(z)<14))continue
+   group.userData.blocks.push({x,z,w:.51,d:.51})
    let h=4+rand()*6
    add(disc,0x657e46,x-1,-.012,z+.6,2.8,1.6,1,-Math.PI/2)
    add(box,0x694535,x,h*.25,z,.38,h*.5,.39)
@@ -187,8 +191,13 @@ for(let i=0;i<55;i++){
 finishFoot()
 let meters=0
 try{meters=Math.min(goal,Math.max(0,Number(localStorage.getItem(key))||0))}catch{}
-let intro=meters?6:0,holding=false,auto=false,yaw=0,pitch=0,drag,last=performance.now(),shown=-1
-function save(){try{localStorage.setItem(key,meters)}catch{}}
+let intro=meters?6:0,auto=false,yaw=0,pitch=0,drag,last=performance.now(),shown=-1
+function save(){
+ try{
+  localStorage.setItem(key,meters)
+  localStorage.setItem('iw.side',x)
+ }catch{}
+}
 function begin(){
  intro=6;$('intro').hidden=true;$('intro').style.display='none';$('hud').hidden=false
  setTimeout(()=>$('tip').style.opacity=0,5200)
@@ -201,8 +210,15 @@ const cars=traffic(goal,coins,sound)
 const car=vehicle(batch,box)
 scene.add(car)
 const monitor=$('monitor')
+const chat=$('dialogue'),showTalk=dialogue($,pauseControls)
+const keys=new Set()
+$('returnRoad').onclick=()=>{
+ pauseControls();setAuto(false)
+ x=0;yaw=0;pitch=0;save()
+}
 function pauseControls(){
- release();stopRun();drag=null;holding=false
+ keys.clear()
+ release();stopRun();drag=null
 }
 $('takeRide').onclick=()=>{pauseControls();cars.accept()}
 $('skipRide').onclick=()=>cars.decline()
@@ -281,7 +297,7 @@ adjust()
 speed.oninput=adjust
 $('reset').onclick=()=>{speed.value=100;adjust()}
 $('settings').onclick=()=>{
- release();stopRun();drag=null;holding=false
+ release();stopRun();drag=null
  options.showModal()
 }
 const screenButton=$('screen')
@@ -307,6 +323,10 @@ screenButton.onclick=async()=>{
 }
 const stick=$('stick')
 let pointer,forward=0,sideways=0,x=meters?0:-1.48
+try{
+ const saved=localStorage.getItem('iw.side')
+ if(saved!==null&&Math.abs(Number(saved))<=42)x=Number(saved)
+}catch{}
 function release(){
  pointer=undefined
  forward=sideways=0
@@ -363,15 +383,17 @@ function updateRun(active){
  run.classList.toggle('active',active&&!staminaState.resting)
 }
 onkeydown=e=>{
- if(options.open||shop.open||monitor.open)return
+ if(options.open||shop.open||monitor.open||chat.open)return
  if(e.key==='Shift')shift=true
- if(e.code==='KeyW'||e.code==='ArrowUp')holding=true
+ if(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){
+  keys.add(e.code);setAuto(false)
+ }
  if(e.code==='Escape')begin()
 }
-onkeyup=e=>{if(e.key==='Shift')shift=false;if(e.code==='KeyW'||e.code==='ArrowUp')holding=false}
-window.onblur=()=>{stopRun();holding=false;release();drag=null;save()}
+onkeyup=e=>{if(e.key==='Shift')shift=false;keys.delete(e.code)}
+window.onblur=()=>{pauseControls();save()}
 window.onpagehide=save
-document.onvisibilitychange=()=>{stopRun();last=performance.now();release();holding=false;drag=null;save()}
+document.onvisibilitychange=()=>{last=performance.now();pauseControls();save()}
 const canvas=renderer.domElement
 canvas.onpointerdown=e=>{
  canvas.setPointerCapture(e.pointerId);drag=e
@@ -387,25 +409,31 @@ let previousView="",lastDraw=0,elapsed=0
 function frame(now){
  requestAnimationFrame(frame)
  const dt=Math.min(.5,(now-last)/1000);last=now
- if(innerHeight>innerWidth||document.hidden||options.open||shop.open||monitor.open)return
+ if(innerHeight>innerWidth||document.hidden||options.open||shop.open||monitor.open||chat.open)return
  if(intro<6){
   intro+=dt
   $('intro').style.opacity=intro>5?'0':'1'
   if(intro>=6)begin()
  }else if(meters<goal&&!cars.blocked){
-  const straight=auto||holding||(runTouch!==undefined&&!forward&&!sideways)
+  const pressed=(a,b)=>Number(keys.has(a)||keys.has(b))
+  const f=forward+pressed('KeyW','ArrowUp')-pressed('KeyS','ArrowDown')
+  const s=sideways+pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft')
+  const scale=Math.max(1,Math.hypot(f,s))
   const angle=yaw+.39*Math.max(0,1-meters/9)
-  const ahead=straight?1:forward*Math.cos(angle)+sideways*Math.sin(angle)
-  const across=straight?0:sideways*Math.cos(angle)-forward*Math.sin(angle)
-  const moving=(ahead>0||ahead<0&&meters>0)||(across>0&&x<2.76||across<0&&x> -2.76)
+  const straight=auto||(runTouch!==undefined&&!f&&!s)
+  const ahead=straight?1:(f*Math.cos(angle)+s*Math.sin(angle))/scale
+  const across=straight?0:(s*Math.cos(angle)-f*Math.sin(angle))/scale
+  const moving=ahead!==0||across!==0
   const sprint=moving&&(shift||runTouch!==undefined)
   const step=staminaState.advance(dt,sprint,Number(coins.active('level1')),coins.active('level2'),coins.active('level3'))*1.65*(coins.active('shoes')?1+boost/100:1)
   updateRun(sprint)
-  meters=T.MathUtils.clamp(meters+step*ahead,0,goal)
-  x=T.MathUtils.clamp(x+step*across,-2.76,2.76)
+  const next=walk(sections,x,meters,step*across,step*ahead,goal)
+  if(auto&&next.meters===meters)setAuto(false)
+  meters=next.meters
+  x=next.x
  }
  if(intro>=6&&meters<goal){
-  const state=cars.update(dt,meters,x,auto||holding||forward!==0||sideways!==0||runTouch!==undefined)
+  const state=cars.update(dt,meters,x,auto||keys.size||forward!==0||sideways!==0||runTouch!==undefined)
   meters=state.meters
   x=state.x
  }
@@ -447,9 +475,11 @@ function frame(now){
  foot.visible=goal-meters<125
  sky.position.copy(cam.position);ground.position.z=-meters
  road.position.z=Math.max(Math.floor((144-goal)/6)*6,-Math.floor(meters/6)*6)
+ for(const section of sections)section.visible=false
  for(let i=0;i<8;i++){
-  const section=sections[i]
-  section.position.z=-40*(i+8*Math.round((meters/40-i)/8))
+  const n=i+8*Math.round((meters/40-i)/8)
+  const section=sections[layout(n)]
+  section.position.z=-40*n
   // Leave a clearing around the marker and keep trees out of the cliff.
   const distance=Math.abs(section.position.z-cam.position.z)
   section.visible=section.position.z>-goal&&distance<140
@@ -460,7 +490,7 @@ function frame(now){
  const location=shopLocation(meters)
  stall.visible=Math.abs(location-meters)<115
  stall.position.set(4.72,0,1-location)
- visit.hidden=riding||offering||Math.abs(location-meters)>10
+ visit.hidden=riding||offering||Math.abs(x)>6||Math.abs(location-meters)>10
  if(!visit.hidden&&visit.dataset.location!==String(location)){
   visit.dataset.location=location
   visit.textContent='Лавка · '+location.toLocaleString('ru-RU')+' м'
@@ -474,7 +504,10 @@ function frame(now){
  windTime.value=elapsed
  fly(elapsed,meters)
  flutter(elapsed,meters)
- work(elapsed,meters)
+ const nearby=work(elapsed,meters,x)
+ showTalk(!offering&&!riding&&visit.hidden?nearby:null)
+ const hideReturn=Math.abs(x)<=3||riding||offering
+ if($('returnRoad').hidden!==hideReturn)$('returnRoad').hidden=hideReturn
  for(const group of sections){
   if(!group.visible)continue
   group.userData.grazers?.forEach(graze=>graze(elapsed))

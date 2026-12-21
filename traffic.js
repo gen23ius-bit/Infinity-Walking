@@ -44,8 +44,8 @@ export function traffic(goal,gear,horn){
  function update(dt,meters,x,moving){
   stun=Math.max(0,stun-dt)
   if(phase==='waiting'){
-   if(moving)delay-=dt
-   if(delay<=0&&goal-meters>125){
+   if(moving&&Math.abs(x)<3)delay-=dt
+   if(delay<=0&&Math.abs(x)<3&&goal-meters>125){
     serial++
     warning=false;passed=false
     const friendly=gear.active('charm')&&passes===3
@@ -71,7 +71,7 @@ export function traffic(goal,gear,horn){
    const gap=meters+5-car
    car+=Math.min(gap,dt*Math.min(18,5+gap*.55))
    if(car>=meters+4.9){
-    if(gear.active('charm')&&goal-meters>=100){
+    if(gear.active('charm')&&Math.abs(x)<3&&goal-meters>=100){
      phase='offer';timer=8;origin=meters;count(0);horn()
     }else leave()
    }

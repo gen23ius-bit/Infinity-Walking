@@ -148,19 +148,30 @@ export function villagers(scene,sections){
    legs.forEach((leg,i)=>leg.rotation.x=(i===0||i===3?1:-1)*.52*Math.sin(t*6))
   }
  }
+ function camper(root){
+  const {arms,torso}=person(root,0xb65132,navy)
+  part(arms,white,.29,-.62,.07,.12,.19,.12,rounds)
+  return t=>{
+   arms.rotation.x=-1.15-.18*Math.sin(t)
+   torso.rotation.y=.2*Math.cos(t*.75)
+  }
+ }
  for(const [index,x,z,angle,work] of [
   [1,0,0,0,tractor],[2,-12,3,-.7,hay],[3,9,-3,1.1,shepherd],
-  [4,12,0,.9,chopping],[5,12,5,.6,beekeeper],[6,-10,1,-1,shepherd]
+  [4,12,0,.9,chopping],[5,12,5,.6,beekeeper],[6,-10,1,-1,shepherd],[9,14,1,-1.7,camper]
  ]){
   const anchor=new T.Group()
   actor={anchor,section:sections[index],parts:[]}
   const root=joint(anchor,x,0,z)
+  actor.root=root
+  actor.job=work.name
   root.rotation.y=angle
   actor.animate=work(root)
   actors.push(actor)
  }
  let active=''
- return (time,meters)=>{
+ return (time,meters,x)=>{
+  let nearby
   for(const mesh of batches){mesh.position.z=-meters;mesh.count=0}
   const key=actors.map(({section})=>section.visible&&Math.abs(section.position.z+meters)<120?'1':'0').join('')
   for(let i=0;i<actors.length;i++){
@@ -168,6 +179,8 @@ export function villagers(scene,sections){
    const {section,anchor,animate,parts}=actors[i]
    anchor.position.z=section.position.z+meters
    animate(time+i*5)
+   const {root,job}=actors[i]
+   if(Math.hypot(root.position.x-x,anchor.position.z+root.position.z-1)<4)nearby=job
    anchor.updateMatrixWorld()
    for(const {node,mesh,color} of parts){
     mesh.setMatrixAt(mesh.count,node.matrixWorld)
@@ -180,5 +193,6 @@ export function villagers(scene,sections){
    if(key!==active&&mesh.instanceColor)mesh.instanceColor.needsUpdate=true
   }
   active=key
+  return nearby
  }
 }

@@ -1,3 +1,4 @@
+import {landmark} from './explore.js'
 import * as T from './vendor/three.module.min.js'
 
 // Bend the canopy more than the lower branches. All plants share the same gusts.
@@ -48,8 +49,8 @@ const bale=new T.CylinderGeometry(1,1,1,12)
 const tower=new T.CylinderGeometry(1.28,2,6,10)
 const roof=new T.ConeGeometry(2,2.4,10)
 const cream=0xffe2aa,wood=0x77432c,clay=0xb44d35
-export function landscape(group,j,side,add,batch,box,rock,leaf){
- const kind=side<0?[3,6,5,1,7,4,0,2][j]:j
+export function landscape(group,j,side,add,batch,box,rock,leaf,flower){
+ const kind=j>=8?(side>0?j:8+(j-5)%8):side<0?[3,6,5,1,7,4,0,2][j]:j
  const village=kind===1||kind===4
  const meadow=kind===0||kind===3||kind===6
  const mill=kind===3
@@ -58,17 +59,21 @@ export function landscape(group,j,side,add,batch,box,rock,leaf){
  const rand=()=> (seed=seed*16807%2147483647)/2147483647
  const place=(shape,c,x,y,z,...args)=>add(shape,c,side*x,y,z,...args)
  const block=(...args)=>place(box,...args)
+ const stop=(x,z,w,d)=>group.userData.blocks.push({x:x*side,z,w:w+.23,d:d+.23})
  for(let i=0;i<3;i++){
   place(slope,[0x628367,0x85994c,0x557e69][i],64+rand()*14,-3,i*17-17,18,10+rand()*13,32)
  }
  if(!open)return false
  const start=j===0&&side<0?15:8
- if(!meadow){
+ if(kind>=8){
+  landmark(kind,side,add,block,stop,box,leaf,rock,flower,rand)
+ }else if(!meadow){
   const field=wheatField()
   field.position.set(23.5*side,.08,0)
   group.add(field)
   for(let i=0;i<6;i++){
    const x=24+rand()*6,z=i*5.7-14+rand()*2
+   stop(x,z,.84,1)
    place(bale,0xd89133,x,.98,z,1,1.65,1,0,0,Math.PI/2)
    place(bale,0xffce62,x-.84,.98,z,.81,.05,.81,0,0,Math.PI/2)
   }
@@ -100,9 +105,12 @@ export function landscape(group,j,side,add,batch,box,rock,leaf){
     block(0x4c3932,x+a*s*.39,s*.35,z+b*s*.63,.1,s*.7,.1)
   }
  }
- if(j!==0||side>0){
-  for(let i=-6;i<=6;i++)block(0x976338,7,.53,i*3,.16,1.1,.16)
-  for(const y of [.42,.87])block(0xc28a52,7,y,0,.1,.12,36)
+ if((j!==0||side>0)&&kind<8){
+  for(let i=-6;i<=6;i++)if(i)block(0x976338,7,.53,i*3,.16,1.1,.16)
+  for(const sign of [-1,1]){
+   stop(7,sign*10.5,.1,7.6)
+   for(const y of [.42,.87])block(0xc28a52,7,y,sign*10.5,.1,.12,15)
+  }
  }
  for(let i=0;i<12;i++){
   const x=44+rand()*7,z=rand()*40-20,h=3+rand()*5
@@ -112,6 +120,7 @@ export function landscape(group,j,side,add,batch,box,rock,leaf){
  if(village){
   for(let i=0;i<5;i++){
    const x=33+rand()*9,z=i*7.6-15,h=3+rand()*2
+   stop(x,z,2.55,2.8)
    block(i%2?cream:0xf0ad75,x,h/2,z,5,h,5.6)
    for(const sign of [-1,1]){
     block(i%3?clay:0x3c5960,x+sign*1.4,h+.66,z,3.36,.3,6.3,0,0,-side*sign*.52)
@@ -124,6 +133,7 @@ export function landscape(group,j,side,add,batch,box,rock,leaf){
   }
  }
  if(mill){
+  stop(32,4,2,2)
   place(tower,cream,32,3,4,1,1,1)
   place(roof,clay,32,7.1,4,1,1,1)
   block(wood,30.2,1,4,.3,2,1)
