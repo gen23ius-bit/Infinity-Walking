@@ -19,7 +19,7 @@ export function setupCoins(scene,sections,goal,wallet,chime){
   const saved=JSON.parse(localStorage.getItem('iw.training'))
   if(Array.isArray(saved)&&saved.length<=prices.length&&saved.every(Number.isSafeInteger))training=saved
  }catch{}
- const extras={charm:45,reflex:25}
+ const extras={charm:45,reflex:25,collector:40,quiet:90}
  let purchases={},disabled=[]
  try{
   purchases=JSON.parse(localStorage.getItem('iw.extras'))||{}
@@ -37,7 +37,7 @@ export function setupCoins(scene,sections,goal,wallet,chime){
   try{localStorage.setItem('iw.disabled',JSON.stringify(disabled))}catch{}
  }
  function balance(){
-  return total-paid-training.reduce((sum,cost)=>sum+cost,0)-(purchases.charm||0)-(purchases.reflex||0)
+  return total-paid-training.reduce((sum,cost)=>sum+cost,0)-Object.keys(extras).reduce((sum,id)=>sum+(purchases[id]||0),0)
  }
  function refresh(){wallet.textContent=balance().toLocaleString('ru-RU')}
  refresh()
@@ -80,7 +80,7 @@ export function setupCoins(scene,sections,goal,wallet,chime){
  part(new T.CylinderGeometry(.265,.265,.1,24).rotateX(Math.PI/2),0xf79d14)
  part(new T.BoxGeometry(.19,.19,.11).rotateZ(Math.PI/4),0xfff7be)
  const pose=new T.Object3D()
- function update(meters,x,time,riding=false){
+ function update(meters,x,time,rideFrom=null){
   let count=0
   for(const group of sections){
    if(!group.visible)continue
@@ -91,7 +91,10 @@ export function setupCoins(scene,sections,goal,wallet,chime){
     const distance=section*40-14+10*i
     if(distance<=0||distance>=goal||mask(section)&bit||Math.abs(distance-meters)>108)continue
     const lane=distance===6?-1.48:1.65*Math.round(Math.sin(section*4.17+i*1.81))
-    if(!riding&&Math.hypot(distance-meters,lane-x)<1.15){
+    // Sweep every metre crossed, including the frame when the driver leaves.
+    const pickup=rideFrom===null?Math.hypot(distance-meters,lane-x)<1.15
+     :active('collector')&&distance>rideFrom&&distance<=meters
+    if(pickup){
      collect(section,bit)
      continue
     }

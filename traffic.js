@@ -42,6 +42,10 @@ export function traffic(goal,gear,horn){
   phase='riding';timer=0
  }
  function update(dt,meters,x,moving){
+  if(gear.active('quiet')){
+   phase='waiting';delay=8;stun=timer=0;warning=passed=false
+   return {meters,x}
+  }
   stun=Math.max(0,stun-dt)
   if(phase==='waiting'){
    if(moving&&Math.abs(x)<3)delay-=dt

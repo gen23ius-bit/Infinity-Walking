@@ -74,16 +74,17 @@ form{display:flex;justify-content:space-between;margin-top:12px}
 #hud #traffic button{position:static;padding:9px 14px;margin-top:7px}
 #takeRide,#products [aria-pressed=true]{color:#193937;background:#ffe7ae}
 #hud.busy #run,#hud.busy #auto,#hud.busy #stick{visibility:hidden}
-#products{display:grid;grid-template-columns:1fr 1.4fr 1fr 1fr}
+#products{display:grid;grid-template-columns:repeat(3,1fr)}
 #products button{font-size:12px}
 #hud #tools{gap:6px}
 #monitor{padding:15px;width:min(440px,92vw)}
 #monitor h2{display:inline;font-size:18px}
 #monitor form{float:right;margin:0}
 #monitor form button{padding:6px 14px}
-#perks{clear:both;padding-top:6px}
+#perks{clear:both;padding-top:6px;max-height:calc(100dvh - 110px);overflow-y:auto}
 #perks button{display:flex;justify-content:space-between;width:100%;text-align:left;padding:8px 12px;border-radius:10px;margin:4px 0}
 #perks button[aria-pressed=true]{background:#326249;color:#ffedb7}
+#perks b{margin-left:6px;white-space:nowrap}
 #perks button:disabled{opacity:.65}
 #monitor,#monitor *,#shop,#shop *{touch-action:pan-y}
 @media(max-height:355px){#perks button{padding:5px 10px}#shop,#monitor{padding:10px 14px}}
@@ -120,7 +121,7 @@ form{display:flex;justify-content:space-between;margin-top:12px}
 </dialog>
 <dialog id="monitor"><form method="dialog"><button>Готово</button></form><h2>Улучшения</h2><div id="perks"></div></dialog>
 <dialog id="shop" aria-labelledby="product">
-<div id="products"><button id="shoes">Кроссовки</button><button id="training">Выносливость</button><button id="charm">Харизма</button><button id="reflex">Реакция</button></div>
+<div id="products"><button id="shoes">Кроссовки</button><button id="training">Выносливость</button><button id="charm">Харизма</button><button id="reflex">Реакция</button><button id="collector">Сбор в пути</button><button id="quiet">Без машин</button></div>
 <svg viewBox="0 0 88 54" aria-hidden="true"><path fill="#e55940" d="M5 39V10Q9 5 14 10Q27 18 34 6L58 25Q62 28 73 28Q84 29 84 41Z"/><path fill="#fff0cb" d="M5 37H84V46H5Z"/><path stroke="#fff0cb" stroke-width="4" d="M38 13l-7 7m15-1-7 7m15-1-7 7"/></svg>
 <h2 id="product">Кроссовки</h2>
 <p id="benefit"></p>

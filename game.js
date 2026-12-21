@@ -232,7 +232,9 @@ const perks={
  level2:'Восстановление за 9 с',
  level3:'Полные силы · +10%',
  charm:'Харизма',
- reflex:'Реакция · оглушение 1 с'
+ reflex:'Реакция · оглушение 1 с',
+ collector:'Сбор монет в попутке',
+ quiet:'Без машин'
 }
 function refreshGear(){
  for(const [id,name] of Object.entries(perks)){
@@ -241,7 +243,8 @@ function refreshGear(){
   const on=coins.active(id)
   button.setAttribute('aria-pressed',String(on))
   const progress=id==='charm'&&coins.owned(id)?' · до попутки '+(4-cars.passes):''
-  button.textContent=name+progress
+  const paused=coins.active('quiet')&&['charm','collector','reflex'].includes(id)
+  button.textContent=name+(paused&&on?' · пауза':progress)
   const label=document.createElement('b')
   label.textContent=button.disabled?'В лавке':on?'Вкл':'Выкл'
   button.append(label)
@@ -264,7 +267,9 @@ let product='shoes'
 const benefits={
  shoes:'Скорость ходьбы и бега +'+boost+'%',
  charm:'Каждая четвёртая машина предложит подвезти на 100 м.',
- reflex:'Оглушение при столкновении длится 1 секунду вместо 3.'
+ reflex:'Оглушение при столкновении длится 1 секунду вместо 3.',
+ collector:'Собирает все монеты на обеих полосах за 100 м поездки. Для попуток нужна «Харизма».',
+ quiet:'Убирает все машины, включая попутки. Вернуть движение можно в меню улучшений.'
 }
 function showProduct(){
  const train=product==='training'
@@ -436,6 +441,7 @@ function frame(now){
   meters=next.meters
   x=next.x
  }
+ const rideFrom=cars.phase==='riding'?meters:null
  if(intro>=6&&meters<goal){
   const state=cars.update(dt,meters,x,auto||keys.size||forward!==0||sideways!==0||runTouch!==undefined)
   meters=state.meters
@@ -521,7 +527,7 @@ function frame(now){
   group.userData.grazers?.forEach(graze=>graze(elapsed))
   if(group.userData.wheel)group.userData.wheel.rotation.x=elapsed*.38
  }
- coins.update(meters,x,elapsed,riding)
+ coins.update(meters,x,elapsed,rideFrom)
  renderer.render(scene,cam)
 }
 requestAnimationFrame(frame)
