@@ -19,18 +19,43 @@ export function setupCoins(scene,sections,goal,wallet,chime){
   const saved=JSON.parse(localStorage.getItem('iw.training'))
   if(Array.isArray(saved)&&saved.length<=prices.length&&saved.every(Number.isSafeInteger))training=saved
  }catch{}
- function balance(){return total-paid-training.reduce((sum,cost)=>sum+cost,0)}
+ const extras={charm:45,reflex:25}
+ let purchases={},disabled=[]
+ try{
+  purchases=JSON.parse(localStorage.getItem('iw.extras'))||{}
+  disabled=JSON.parse(localStorage.getItem('iw.disabled'))||[]
+ }catch{}
+ function owned(id){
+  if(id==='shoes')return paid>0
+  if(id.startsWith('level'))return training.length>=Number(id.slice(5))
+  return !!purchases[id]
+ }
+ function active(id){return owned(id)&&!disabled.includes(id)}
+ function toggle(id){
+  if(!owned(id))return
+  disabled=active(id)?[...disabled,id]:disabled.filter(item=>item!==id)
+  try{localStorage.setItem('iw.disabled',JSON.stringify(disabled))}catch{}
+ }
+ function balance(){
+  return total-paid-training.reduce((sum,cost)=>sum+cost,0)-(purchases.charm||0)-(purchases.reflex||0)
+ }
  function refresh(){wallet.textContent=balance().toLocaleString('ru-RU')}
  refresh()
- function buy(train=false){
-  const cost=train?prices[training.length]:price
-  if(!cost||balance()<cost||(!train&&paid))return
-  if(train){
-   training.push(cost)
+ function cost(id){
+  return id==='training'?prices[training.length]:id==='shoes'?price:extras[id]
+ }
+ function buy(id){
+  const amount=cost(id)
+  if(!amount||balance()<amount||owned(id))return
+  if(id==='training'){
+   training.push(amount)
    try{localStorage.setItem('iw.training',JSON.stringify(training))}catch{}
-  }else{
-   paid=price
+  }else if(id==='shoes'){
+   paid=amount
    try{localStorage.setItem('iw.shoes',String(paid))}catch{}
+  }else{
+   purchases[id]=amount
+   try{localStorage.setItem('iw.extras',JSON.stringify(purchases))}catch{}
   }
   refresh()
   chime()
@@ -55,7 +80,7 @@ export function setupCoins(scene,sections,goal,wallet,chime){
  part(new T.CylinderGeometry(.265,.265,.1,24).rotateX(Math.PI/2),0xf79d14)
  part(new T.BoxGeometry(.19,.19,.11).rotateZ(Math.PI/4),0xfff7be)
  const pose=new T.Object3D()
- function update(meters,x,time){
+ function update(meters,x,time,riding=false){
   let count=0
   for(const group of sections){
    const section=-group.position.z/40
@@ -65,7 +90,7 @@ export function setupCoins(scene,sections,goal,wallet,chime){
     const distance=section*40-14+10*i
     if(distance<=0||distance>=goal||mask(section)&bit||Math.abs(distance-meters)>108)continue
     const lane=distance===6?-1.48:1.65*Math.round(Math.sin(section*4.17+i*1.81))
-    if(Math.hypot(distance-meters,lane-x)<1.15){
+    if(!riding&&Math.hypot(distance-meters,lane-x)<1.15){
      collect(section,bit)
      continue
     }
@@ -83,5 +108,5 @@ export function setupCoins(scene,sections,goal,wallet,chime){
    mesh.instanceMatrix.needsUpdate=true
   }
  }
- return {update,buy,price,get balance(){return balance()},get level(){return training.length},get trainingCost(){return prices[training.length]},get equipped(){return paid>0}}
+ return {update,buy,cost,owned,active,toggle,get balance(){return balance()},get level(){return training.length}}
 }

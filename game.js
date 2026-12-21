@@ -1,3 +1,5 @@
+import {butterflies,verge} from './verge.js'
+import {traffic,vehicle} from './traffic.js'
 import {stamina} from './stamina.js'
 import {villagers} from './villagers.js'
 import {birds,landscape,windMaterial} from './countryside.js'
@@ -54,10 +56,10 @@ scene.add(summit)
 let seed=777
 function rand(){ seed=seed*16807%2147483647;return seed/2147483647 }
 const box=new T.BoxGeometry(),rock=new T.DodecahedronGeometry(1),pine=new T.ConeGeometry(1,1,8),disc=new T.CircleGeometry(1,14)
-const leaf=rock.clone(),windTime={value:0},foliage=windMaterial(windTime)
+const leaf=new T.IcosahedronGeometry(1),windTime={value:0},foliage=windMaterial(windTime)
 const grass=new T.ConeGeometry(1,1,4,1,true),flower=new T.OctahedronGeometry()
 const solid=new T.MeshLambertMaterial({flatShading:true})
-const fly=birds(scene)
+const fly=birds(scene),flutter=butterflies(scene)
 function batch(parent){
  const sets=new Map()
  function add(g,c,x,y,z,w,h,d,rx=0,ry=0,rz=0){
@@ -136,13 +138,21 @@ for(let j=0;j<8;j++){
     for(let k=0;k<3;k++)add(pine,[0x245449,0x397453,0x568b55][k],x,h*(.46+k*.17),z,2.3-k*.47,h*.46,2.3-k*.47)
    }else{
     const c=[0x779e38,0x528837,0xdd9739,0x94ae3c][Math.floor(rand()*4)]
-    for(let k=-1;k<=1;k++)add(leaf,c,x+k*1.12,h*.73-Math.abs(k),z+rand(),1.95,2.35,2,rand(),rand())
+    // Offset lobes on both sides of the trunk, darker underneath.
+    for(let k=-1;k<=1;k++){
+     add(leaf,k?0x567f35:c,x+k*1.24,h*.78-Math.abs(k),z+rand(),2,2.24,1.94,rand(),rand())
+    }
+    for(const s of [-1,1]){
+     add(leaf,s<0?c:0xa5b64b,x+.48,h*.71,z+s*1.22,1.62,1.65,1.5,.5,h,.24)
+    }
    }
   }
+  verge(add,grass,flower,j,side)
   for(let i=0;i<180;i++){
    const x=side*(3.58+rand()*5),z=rand()*40-20
    if(j===0&&side<0&&z>-10&&z<-2)continue
-   add(grass,rand()<.5?0x728c35:0xbac64e,x,.12,z,.13,.21+rand()*.45,.12,0,0,rand()-.5)
+   const tint=rand()<.5?0x728c35:0xbac64e,height=.21+rand()*.45,lean=rand()-.5
+   if(i%3)add(grass,tint,x,.12,z,.13,height,.12,0,0,lean)
    if(i%4===0)add(flower,i%8?0xffbb28:0xfff6cd,x,.34,z,.095,.085,.09)
   }
  }
@@ -185,36 +195,78 @@ function begin(){
 }
 if(intro)begin()
 $('skip').onclick=begin
-const coins=setupCoins(scene,sections,goal,$('wallet'),setupAudio($('sound')))
+const sound=setupAudio($('sound'))
+const coins=setupCoins(scene,sections,goal,$('wallet'),sound)
+const cars=traffic(goal,coins,sound)
+const car=vehicle(batch,box)
+scene.add(car)
+const monitor=$('monitor')
+function pauseControls(){
+ release();stopRun();drag=null;holding=false
+}
+$('takeRide').onclick=()=>{pauseControls();cars.accept()}
+$('skipRide').onclick=()=>cars.decline()
+const perks={
+ shoes:'Кроссовки · +15%',
+ level1:'Бег до 18 секунд',
+ level2:'Восстановление за 9 с',
+ level3:'Полные силы · +10%',
+ charm:'Харизма',
+ reflex:'Реакция · оглушение 1 с'
+}
+function refreshGear(){
+ for(const [id,name] of Object.entries(perks)){
+  const button=$('perk-'+id)
+  button.disabled=!coins.owned(id)
+  const on=coins.active(id)
+  button.setAttribute('aria-pressed',String(on))
+  const progress=id==='charm'&&coins.owned(id)?' · до попутки '+(4-cars.passes):''
+  button.textContent=name+progress
+  const label=document.createElement('b')
+  label.textContent=button.disabled?'В лавке':on?'Вкл':'Выкл'
+  button.append(label)
+ }
+}
+for(const id of Object.keys(perks)){
+ const button=document.createElement('button')
+ button.id='perk-'+id
+ button.onclick=()=>{coins.toggle(id);refreshGear()}
+ $('perks').append(button)
+}
+$('gear').onclick=()=>{pauseControls();refreshGear();monitor.showModal()}
 const stall=createStall(batch,box,rock)
 scene.add(stall)
 const shop=$('shop'),visit=$('visit'),buy=$('buy')
 const boost=15
 const staminaState=stamina()
 const upgrades=['Бег до 18 секунд вместо 12','Восстановление за 9 секунд вместо 18','При полных силах ходьба и автоход быстрее на 10%']
-let train=false
+let product='shoes'
+const benefits={
+ shoes:'Скорость ходьбы и бега +'+boost+'%',
+ charm:'Каждая четвёртая машина предложит подвезти на 100 м.',
+ reflex:'Оглушение при столкновении длится 1 секунду вместо 3.'
+}
 function showProduct(){
- $('shoes').setAttribute('aria-pressed',String(!train))
- $('training').setAttribute('aria-pressed',String(train))
- shop.querySelector('svg').style.display=train?'none':''
- $('product').textContent=train?'Выносливость · '+coins.level+'/3':'Кроссовки'
+ const train=product==='training'
+ for(const tab of $('products').children)tab.setAttribute('aria-pressed',String(tab.id===product))
+ shop.querySelector('svg').style.display=product==='shoes'?'':'none'
+ $('product').textContent=train?'Выносливость · '+coins.level+'/3':$(product).textContent
  $('funds').textContent='В кошельке — '+coins.balance.toLocaleString('ru-RU')+' мон.'
- $('benefit').textContent=train?upgrades[Math.min(coins.level,2)]:'Скорость ходьбы и бега +'+boost+'%'
- const price=train?coins.trainingCost:coins.price
- const owned=train?!price:coins.equipped
+ $('benefit').textContent=train?upgrades[Math.min(coins.level,2)]:benefits[product]
+ const price=coins.cost(product)
+ const owned=train?!price:coins.owned(product)
  buy.disabled=owned||coins.balance<price
- buy.textContent=owned?(train?'Максимум ✓':'Надеты ✓'):'Купить за '+price+' мон.'
+ buy.textContent=owned?(train?'Максимум ✓':'Куплено ✓'):'Купить за '+price+' мон.'
  $('shortfall').textContent=!owned&&buy.disabled?'Не хватает ещё '+(price-coins.balance)+' мон.':''
 }
-$('training').onclick=()=>{train=true;showProduct()}
-$('shoes').onclick=()=>{train=false;showProduct()}
+for(const tab of $('products').children)tab.onclick=()=>{product=tab.id;showProduct()}
 visit.onclick=()=>{
- release();stopRun();drag=null;holding=false
+ pauseControls()
  showProduct()
  shop.showModal()
 }
 buy.onclick=()=>{
- coins.buy(train)
+ coins.buy(product)
  showProduct()
 }
 const options=$('options'),speed=$('speed')
@@ -311,7 +363,7 @@ function updateRun(active){
  run.classList.toggle('active',active&&!staminaState.resting)
 }
 onkeydown=e=>{
- if(options.open||shop.open)return
+ if(options.open||shop.open||monitor.open)return
  if(e.key==='Shift')shift=true
  if(e.code==='KeyW'||e.code==='ArrowUp')holding=true
  if(e.code==='Escape')begin()
@@ -335,23 +387,42 @@ let previousView="",lastDraw=0,elapsed=0
 function frame(now){
  requestAnimationFrame(frame)
  const dt=Math.min(.5,(now-last)/1000);last=now
- if(innerHeight>innerWidth||document.hidden||options.open||shop.open)return
+ if(innerHeight>innerWidth||document.hidden||options.open||shop.open||monitor.open)return
  if(intro<6){
   intro+=dt
   $('intro').style.opacity=intro>5?'0':'1'
   if(intro>=6)begin()
- }else if(meters<goal){
+ }else if(meters<goal&&!cars.blocked){
   const straight=auto||holding||(runTouch!==undefined&&!forward&&!sideways)
   const angle=yaw+.39*Math.max(0,1-meters/9)
   const ahead=straight?1:forward*Math.cos(angle)+sideways*Math.sin(angle)
   const across=straight?0:sideways*Math.cos(angle)-forward*Math.sin(angle)
   const moving=(ahead>0||ahead<0&&meters>0)||(across>0&&x<2.76||across<0&&x> -2.76)
   const sprint=moving&&(shift||runTouch!==undefined)
-  const step=staminaState.advance(dt,sprint,coins.level)*1.65*(coins.equipped?1+boost/100:1)
+  const step=staminaState.advance(dt,sprint,Number(coins.active('level1')),coins.active('level2'),coins.active('level3'))*1.65*(coins.active('shoes')?1+boost/100:1)
   updateRun(sprint)
   meters=T.MathUtils.clamp(meters+step*ahead,0,goal)
   x=T.MathUtils.clamp(x+step*across,-2.76,2.76)
  }
+ if(intro>=6&&meters<goal){
+  const state=cars.update(dt,meters,x,auto||holding||forward!==0||sideways!==0||runTouch!==undefined)
+  meters=state.meters
+  x=state.x
+ }
+ const riding=cars.phase==='riding'
+ const offering=cars.phase==='offer'
+ car.visible=cars.phase!=='waiting'&&meters<goal
+ if(car.visible){
+  car.position.set(cars.lane,0,1-cars.car)
+  car.rotation.y=cars.phase==='incoming'?0:Math.PI
+ }
+ const message=meters<goal?cars.message:''
+ if($('notice').textContent!==message){
+  $('notice').textContent=message
+  $('traffic').hidden=!message
+ }
+ if($('offer').hidden===offering)$('offer').hidden=!offering
+ $('hud').classList.toggle('busy',riding||offering)
  if(shown!==Math.floor(meters)){
   shown=Math.floor(meters);$('dist').textContent=shown.toLocaleString('ru-RU')
   $('bar').value=shown;save()
@@ -363,7 +434,9 @@ function frame(now){
  }
  const t=1-T.MathUtils.smoothstep(intro,0,6)
  const start=Math.max(0,1-meters/9)
- cam.position.set(x+4*t,1.64+t*5+Math.sin(meters*7)*.034,1-meters+8*t)
+ const blend=cars.cameraBlend
+ const eyeHeight=1.64+t*5+Math.sin(meters*7)*.034
+ cam.position.set(T.MathUtils.lerp(x+4*t,cars.lane,blend),T.MathUtils.lerp(eyeHeight,2.55,blend),1-meters+8*t)
  const arrival=T.MathUtils.smoothstep(meters,goal-28,goal)
  cam.rotation.set(Math.min(1.45,pitch-.065-.29*t+.32*arrival),yaw+.39*start+.27*t,0,'YXZ')
  const offset=approach(meters,goal)
@@ -387,7 +460,7 @@ function frame(now){
  const location=shopLocation(meters)
  stall.visible=Math.abs(location-meters)<115
  stall.position.set(4.72,0,1-location)
- visit.hidden=Math.abs(location-meters)>10
+ visit.hidden=riding||offering||Math.abs(location-meters)>10
  if(!visit.hidden&&visit.dataset.location!==String(location)){
   visit.dataset.location=location
   visit.textContent='Лавка · '+location.toLocaleString('ru-RU')+' м'
@@ -400,13 +473,14 @@ function frame(now){
  previousView=view
  windTime.value=elapsed
  fly(elapsed,meters)
+ flutter(elapsed,meters)
  work(elapsed,meters)
  for(const group of sections){
   if(!group.visible)continue
   group.userData.grazers?.forEach(graze=>graze(elapsed))
   if(group.userData.wheel)group.userData.wheel.rotation.x=elapsed*.38
  }
- coins.update(meters,x,elapsed)
+ coins.update(meters,x,elapsed,riding)
  renderer.render(scene,cam)
 }
 requestAnimationFrame(frame)

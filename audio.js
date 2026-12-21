@@ -79,9 +79,13 @@ export function setupAudio(button) {
  }
  document.addEventListener('visibilitychange',update)
  update()
- return function chime(){
+ return function chime(type){
   if(!ctx||muted)return
   const t=ctx.currentTime
+  if(type==='horn'){
+   for(const f of [335,425])for(const delay of [0,.32])voice(f,f*.985,t+delay,.32,.04,.16)
+   return
+  }
   voice(880,880,t,.43,.009,.105)
   voice(1318.51,1318.51,t+.075,.62,.012,.075)
  }

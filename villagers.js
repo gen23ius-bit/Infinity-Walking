@@ -5,7 +5,8 @@ export function villagers(scene,sections){
  const material=new T.MeshLambertMaterial({flatShading:true})
  const cubes=new T.InstancedMesh(new T.BoxGeometry(),material,512)
  const rounds=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,10),material,96)
- const batches=[cubes,rounds]
+ const faces=new T.InstancedMesh(new T.IcosahedronGeometry(1),material,64)
+ const batches=[cubes,rounds,faces]
  for(const mesh of batches){
   mesh.frustumCulled=false
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -33,9 +34,16 @@ export function villagers(scene,sections){
    if(!seated)part(body,wood,side*.125,-.69,.045,.21,.16,.32)
   }
   const torso=joint(body,0,0,0)
-  part(torso,shirt,0,.32,0,.47,.64,.33)
-  part(torso,skin,0,.83,0,.36,.38,.35)
-  part(torso,wood,0,.88,-.13,.38,.31,.14)
+  part(torso,shirt,0,.32,0,.28,.65,.21,rounds)
+  part(torso,skin,0,.83,0,.223,.245,.221,faces)
+  part(torso,wood,0,.08,0,.29,.09,.225,rounds)
+  part(torso,shirt===white?navy:0xbb3926,0,.62,0,.229,.085,.21,rounds)
+  for(const sign of [-1,1]){
+   part(torso,navy,sign*.077,.85,.191,.04,.044,.034)
+   part(torso,skin,sign*.197,.82,0,.04,.056,.04,faces)
+   part(torso,navy,sign*.129,.35,.173,.047,.5,.04)
+  }
+  part(torso,wood,0,.88,-.1,.218,.21,.158,faces)
   part(torso,cap,0,1.04,.04,.36,.06,.36,rounds)
   part(torso,cap,0,1.14,0,.23,.17,.23,rounds)
   const arms=joint(torso,0,.53,0)

@@ -24,19 +24,26 @@ export function createStall(batch,box,rock){
  }
  // Merchant in an apron and cap.
  const skin=0xe3a16b
- block(cream,0,1.23,0,.63,.76,.44)
- block(teal,0,1.24,.24,.44,.56,.08)
+ const oval=(...args)=>add(rock,...args)
+ const hat=new T.CylinderGeometry(1,1,1,12)
+ oval(cream,0,1.25,0,.44,.46,.31)
+ oval(teal,0,1.19,.11,.38,.4,.26)
  for(const s of [-1,1]){
-  block(cream,s*.38,1.39,.09,.19,.32,.32)
-  block(skin,s*.38,1.24,.35,.17,.17,.48)
-  add(rock,skin,s*.38,1.23,.63,.13,.115,.14)
+  oval(cream,s*.37,1.39,.1,.16,.19,.19)
+  oval(skin,s*.38,1.26,.39,.11,.11,.31,.23)
+  oval(skin,s*.38,1.23,.65,.13,.115,.14)
+  oval(skin,s*.292,1.82,0,.07,.09,.06)
+  oval(0x352328,s*.107,1.855,.248,.032,.048,.026)
+  oval(wood,s*.11,1.936,.216,.071,.018,.026,0,0,s*.08)
+  oval(wood,s*.056,1.73,.257,.079,.031,.033,0,0,-s*.18)
+  oval(0xfac456,s*.176,1.4,.285,.035,.033,.03)
  }
- block(skin,0,1.83,0,.56,.55,.51)
- block(wood,0,1.87,-.16,.61,.48,.29)
- for(const x of [-.12,.12])block(0x39232a,x,1.87,.26,.055,.075,.03)
- block(wood,0,1.72,.26,.14,.03,.025)
- block(red,0,2.12,0,.64,.21,.61)
- block(red,0,2.04,.33,.64,.06,.29)
+ oval(skin,0,1.83,0,.32,.35,.29)
+ oval(wood,0,1.88,-.13,.35,.32,.23)
+ oval(0xd58c56,0,1.79,.285,.057,.051,.062)
+ oval(red,0,2.067,0,.37,.2,.35)
+ add(hat,red,0,2.025,.165,.345,.048,.33)
+ oval(cream,0,2.13,.308,.065,.065,.027)
  for(const x of [-.95,.95]){
   block(cream,x,1.18,.66,.59,.09,.28)
   block(red,x,1.28,.66,.55,.14,.25)
