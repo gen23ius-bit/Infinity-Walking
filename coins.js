@@ -1,3 +1,4 @@
+import {eventSkills} from './events.js'
 import {skills} from './arcade.js'
 import * as T from './vendor/three.module.min.js'
 
@@ -23,7 +24,7 @@ export function setupCoins(scene,sections,goal,wallet,chime,player){
  let bonus=0
  try{bonus=Number(localStorage.getItem('iw.bonus'))||0}catch{}
  const extras={charm:45,reflex:25,collector:40,quiet:90}
- for(const [id,skill] of Object.entries(skills))extras[id]=skill[1]
+ for(const [id,skill] of Object.entries({...skills,...eventSkills}))extras[id]=skill[1]
  let purchases={},disabled=[]
  try{
   purchases=JSON.parse(localStorage.getItem('iw.extras'))||{}
@@ -64,6 +65,11 @@ export function setupCoins(scene,sections,goal,wallet,chime,player){
   refresh()
   chime()
  }
+ function reward(amount){
+  bonus+=4*amount
+  try{localStorage.setItem('iw.bonus',String(bonus))}catch{}
+  refresh();chime()
+ }
  function collect(section,bit){
   const digit=(mask(section)|bit).toString(16)
   collected=collected.slice(0,section).padEnd(section,'0')+digit+collected.slice(section+1)
@@ -89,7 +95,7 @@ export function setupCoins(scene,sections,goal,wallet,chime,player){
  part(new T.CylinderGeometry(.265,.265,.1,24).rotateX(Math.PI/2),0xf79d14)
  part(new T.BoxGeometry(.19,.19,.11).rotateZ(Math.PI/4),0xfff7be)
  const pose=new T.Object3D()
- function update(meters,x,time,rideFrom=null,from=meters,fromX=x){
+ function update(meters,x,time,rideFrom=null,from=meters,fromX=x,carried=false){
   let count=0
   const dx=x-from,dm=meters-from,length2=dx*dx+dm*dm
   const radius=player?.magnet||1.15
@@ -106,7 +112,7 @@ export function setupCoins(scene,sections,goal,wallet,chime,player){
     const t=length2?T.MathUtils.clamp(((lane-fromX)*dx+(distance-from)*dm)/length2,0,1):0
     const pickup=rideFrom===null?Math.hypot(distance-from-dm*t,lane-fromX-dx*t)<radius
      :active('collector')&&distance>rideFrom&&distance<=meters
-    if(pickup){
+    if(!carried&&pickup){
      collect(section,bit)
      continue
     }
@@ -124,5 +130,5 @@ export function setupCoins(scene,sections,goal,wallet,chime,player){
    mesh.instanceMatrix.needsUpdate=true
   }
  }
- return {update,buy,cost,owned,active,toggle,get balance(){return balance()},get level(){return training.length}}
+ return {update,reward,buy,cost,owned,active,toggle,get balance(){return balance()},get level(){return training.length}}
 }

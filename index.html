@@ -136,11 +136,17 @@ form{display:flex;justify-content:space-between;margin-top:12px}
  #combo{top:43px;left:50%;padding:5px 10px}
  #traffic{top:29%}
 }
+#eventBanner{position:absolute;top:18%;left:50%;transform:translateX(-50%);padding:8px 14px;border-radius:18px;background:#282043e8;color:#ffeaab;text-align:center;width:max-content;max-width:55%;border:1px solid #ffcf8188;font-size:13px}
+#hud.danger:after{content:'';position:fixed;inset:0;box-shadow:inset 0 0 42px 5px #f32b159c}
+#hud.danger #eventBanner{background:#a22519;color:white}
+#hud.pilot #stick{visibility:visible}
+#shop #shelves button{padding:6px 2px;font-size:12px}
+@media(max-width:670px),(max-height:340px){#eventBanner{top:27%;font-size:12px;max-width:60%}}
 </style>
 <section id="intro"><h1>Infinity Walking</h1><small>МИЛЛИОН МЕТРОВ</small><button id="skip">Пропустить ›</button></section>
 <div id="hud" hidden>
 <div id="stats"><div id="meter"><strong id="dist">0</strong> / 1 000 000 м<progress id="bar" max="1000000" value="0"></progress></div><div id="wallet" role="status" aria-label="Кошелёк">0</div></div>
-<div hidden id="combo"></div><div id="tip">Стик — ходьба · Свайп — обзор</div>
+<div hidden id="eventBanner"></div><div hidden id="combo"></div><div id="tip">Стик — ходьба · Свайп — обзор</div>
 <button hidden id="returnRoad">К дороге</button><button hidden id="talk">Поговорить</button>
 <button hidden id="visit">Лавка</button><div id="actions"><button id="jump">Прыжок</button><button id="slide">Подкат</button><button id="dash">Рывок</button><button id="run" aria-label="Удерживай для бега"><span id="pace">Бег ×2</span><progress id="energy" max="100" value="100" aria-label="Выносливость"></progress></button><button id="auto">Автоход</button></div><div id="stick" aria-label="Стик движения"><b></b></div>
 <div id="traffic" hidden><span id="notice"></span><div id="offer" hidden><button id="takeRide">Поехали</button> <button id="skipRide">Пропустить</button></div></div>
@@ -162,7 +168,7 @@ form{display:flex;justify-content:space-between;margin-top:12px}
 <p>×150 запускает 20 секунд безумия с магнитом, двойной скоростью и бесконечным бегом. Затем серия начинается заново.</p>
 Удар сбрасывает серию. Через 10 секунд без очков комбо начинает убывать.</details><div id="perks"></div></dialog>
 <dialog id="shop" aria-labelledby="product">
-<div id="shelves"><button id="basic">Снаряжение</button><button id="special">Трюки и комбо</button></div>
+<div id="shelves"><button id="basic">Снаряжение</button><button id="special">Трюки и комбо</button><button id="eventTab">События</button></div>
 <div id="products"><button id="shoes">Кроссовки</button><button id="training">Выносливость</button><button id="charm">Харизма</button><button id="reflex">Реакция</button><button id="collector">Сбор в пути</button><button id="quiet">Без машин</button></div>
 <svg viewBox="0 0 88 54" aria-hidden="true"><path fill="#e55940" d="M5 39V10Q9 5 14 10Q27 18 34 6L58 25Q62 28 73 28Q84 29 84 41Z"/><path fill="#fff0cb" d="M5 37H84V46H5Z"/><path stroke="#fff0cb" stroke-width="4" d="M38 13l-7 7m15-1-7 7m15-1-7 7"/></svg>
 <h2 id="product">Кроссовки</h2>

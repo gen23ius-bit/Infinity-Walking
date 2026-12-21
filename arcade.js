@@ -28,7 +28,7 @@ export function arcade(active){
   cancel()
   stun=delay;feedback=label;flash=1.4
  }
- function tick(dt){
+ function tick(dt,lowGravity=false){
   clock+=dt
   cooldown=Math.max(0,cooldown-dt)
   stun=Math.max(0,stun-dt)
@@ -46,8 +46,9 @@ export function arcade(active){
    }
   }
   if(jumps){
-   height+=vy*dt-8*dt*dt
-   vy-=16*dt
+   const gravity=lowGravity?7:16
+   height+=vy*dt-gravity*.5*dt*dt
+   vy-=gravity*dt
    if(height<=0)height=vy=jumps=0
   }
  }
