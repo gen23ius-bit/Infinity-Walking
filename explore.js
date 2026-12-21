@@ -1,4 +1,4 @@
-import {shopLocation} from './shop.js'
+import {shopLocation,shopX} from './shop.js'
 
 // Each of the eight streaming slots has two layouts. Pick by absolute
 // position so backtracking and loading a save restore the same scenery.
@@ -103,7 +103,7 @@ export function landmark(kind,side,add,block,stop,box,leaf,rock,flower,rand){
 
 export function blocked(sections,x,meters,height=0,previousX=x){
  if(Math.abs(x)<3)return false
- if(Math.abs(x-4.72)<1.95&&Math.abs(shopLocation(meters)-meters)<2.4)return true
+ if(Math.abs(x-shopX)<1.22&&Math.abs(shopLocation(meters)-meters)<1.95)return true
  if(Math.abs(x+7)<3.32&&Math.abs(meters-8)<2.85)return true
  // After landing astride a rail, allow steps away from its centre.
  const rail=at=>height<1.12&&Math.abs(x-at)<=Math.abs(previousX-at)

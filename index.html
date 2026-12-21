@@ -23,7 +23,7 @@ progress{display:block;height:4px;width:100%;margin:6px 0;appearance:none}
 progress::-webkit-progress-bar{background:#ffffff45}
 progress::-webkit-progress-value{background:#ffd47b}
 #auto{right:0}
-#auto.on{background:#457660;color:white}
+#auto.on{background:#257455;color:white;border-color:#9dffc2}
 #stick{position:absolute;bottom:0;left:0;width:clamp(94px,32vh,142px);aspect-ratio:1;border:2px solid #fff8;border-radius:50%;background:#13293455;pointer-events:auto}
 #stick b{position:absolute;inset:29%;background:#ffe7aeef;border:2px solid ivory;border-radius:50%;box-shadow:0 3px 10px #0004}
 #stick:before{content:'⌃';position:absolute;top:4%;width:100%;text-align:center;font-size:20px}
@@ -146,9 +146,9 @@ form{display:flex;justify-content:space-between;margin-top:12px}
 <section id="intro"><h1>Infinity Walking</h1><small>МИЛЛИОН МЕТРОВ</small><button id="skip">Пропустить ›</button></section>
 <div id="hud" hidden>
 <div id="stats"><div id="meter"><strong id="dist">0</strong> / 1 000 000 м<progress id="bar" max="1000000" value="0"></progress></div><div id="wallet" role="status" aria-label="Кошелёк">0</div></div>
-<div hidden id="eventBanner"></div><div hidden id="combo"></div><div id="tip">Стик — ходьба · Свайп — обзор</div>
+<div hidden id="eventBanner"></div><div hidden id="combo"></div><div id="tip">Свайп — манёвр · С края — в поле</div>
 <button hidden id="returnRoad">К дороге</button><button hidden id="talk">Поговорить</button>
-<button hidden id="visit">Лавка</button><div id="actions"><button id="jump">Прыжок</button><button id="slide">Подкат</button><button id="dash">Рывок</button><button id="run" aria-label="Удерживай для бега"><span id="pace">Бег ×2</span><progress id="energy" max="100" value="100" aria-label="Выносливость"></progress></button><button id="auto">Автоход</button></div><div id="stick" aria-label="Стик движения"><b></b></div>
+<button hidden id="visit">Лавка</button><div id="actions"><button id="jump">Прыжок</button><button id="slide">Подкат</button><button id="dash">Рывок</button><button id="run" aria-label="Удерживай для бега"><span id="pace">Бег ×2</span><progress id="energy" max="100" value="100" aria-label="Выносливость"></progress></button><button id="auto" aria-label="Автобег" aria-pressed="false">Автобег</button></div><div id="stick" aria-label="Стик движения"><b></b></div>
 <div id="traffic" hidden><span id="notice"></span><div id="offer" hidden><button id="takeRide">Поехали</button> <button id="skipRide">Пропустить</button></div></div>
 <div id="tools">
 <button id="gear" aria-label="Улучшения"><svg viewBox="0 0 24 24"><path d="m4 12 8-7 8 7M4 19l8-7 8 7"/></svg></button>

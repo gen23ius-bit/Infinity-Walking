@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.min.js'
 
+export const shopX=5.55
 export function shopLocation(meters){
  return meters<1750?1000:2500*Math.round(meters/2500)
 }
@@ -9,6 +10,8 @@ export function createStall(batch,box,rock){
  const [add,finish]=batch(stall)
  const wood=0x87452b,cream=0xffedbb,red=0xdb4932,teal=0x166761
  const block=(...args)=>add(box,...args)
+ // A timber forecourt between the counter and the asphalt.
+ for(let i=0;i<9;i++)block(i%2?0xb48054:0xbf8e62,0,.015,1+i*.14,3.55,.05,.135)
  block(wood,0,.15,0,3.4,.34,1.95)
  for(const x of [-1.44,1.44]){
   block(wood,x,1.4,.52,.13,2.8,.13)
@@ -62,6 +65,6 @@ export function createStall(batch,box,rock){
  const sign=new T.Mesh(new T.PlaneGeometry(2.45,.61),new T.MeshBasicMaterial({map}))
  sign.position.set(0,3.1,.55)
  stall.add(sign)
- stall.rotation.y=-1.12
+ stall.rotation.y=-Math.PI/2
  return stall
 }

@@ -9,6 +9,7 @@ export const skills={
 export function arcade(active){
  let score=0,idle=0,loss=0,fury=0,feedback='',flash=0
  let height=0,vy=0,jumps=0,stun=0,clock=0
+ let takeoff=0,airX=0,airZ=0
  let dash=0,cooldown=0,slide=0,side=0,forward=0,pace=0
  function add(points,label){
   idle=loss=0
@@ -56,6 +57,10 @@ export function arcade(active){
   if(stun)return
   if(id==='jump'){
    if(jumps>=(active('doubleJump')?2:1))return
+   if(!jumps){
+    takeoff=Math.max(speed||0,slide?pace:0)
+    airX=x||0;airZ=z||0
+   }
    jumps++;vy=9;slide=0
    return
   }
@@ -68,6 +73,10 @@ export function arcade(active){
   side=length?x/length:0;forward=length?z/length:1
  }
  function move(dt,x,z,speed){
+  if(jumps){
+   speed=Math.max(speed,takeoff)
+   if(!x&&!z){x=airX;z=airZ}
+  }
   const duration=Math.min(dt,dash||slide)
   const burst=duration*(dash?20:pace)
   dash=Math.max(0,dash-duration)
