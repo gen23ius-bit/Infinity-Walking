@@ -1,8 +1,14 @@
 import * as T from './vendor/three.module.min.js'
 
-// A sky landmark with its own aerial perspective, beyond the road fog.
+// Most of the approach happens in the final few hundred metres.
+// The slope reaches one metre per step at the foot of the mountain.
+export function approach(meters,goal){
+ const remaining=goal-meters
+ return 26*meters/goal+26*Math.exp(-remaining/12000)+110*Math.exp(-remaining/110)
+}
+
 export function mountain(){
- const vertices=[],colors=[]
+ const vertices=[],colors=[],clearColors=[]
  const light=new T.Vector3(1,.35,-.18).normalize()
  const haze=new T.Color(0xffdcaf)
  let seed=937
@@ -16,6 +22,7 @@ export function mountain(){
   color.lerp(new T.Color(snow?0xfff5df:0xd9987e),exposure)
   for(const point of [a,b,c]){
    vertices.push(...point.toArray())
+   clearColors.push(...color.toArray())
    const mist=1-.93*T.MathUtils.smoothstep(point.y,0,98)
    colors.push(...color.clone().lerp(haze,mist).toArray())
   }
@@ -50,5 +57,22 @@ export function mountain(){
  const geometry=new T.BufferGeometry()
  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- return new T.Mesh(geometry,new T.MeshBasicMaterial({vertexColors:true,fog:false,side:T.DoubleSide}))
+ geometry.setAttribute('clearColor',new T.Float32BufferAttribute(clearColors,3))
+ return new T.Mesh(geometry,new T.ShaderMaterial({
+  side:T.DoubleSide,vertexColors:true,uniforms:{clarity:{value:0}},
+  vertexShader:`
+   attribute vec3 clearColor;
+   uniform float clarity;
+   varying vec3 shade;
+   void main(){
+    shade=mix(color,clearColor,clarity);
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+   }`,
+  fragmentShader:`
+   varying vec3 shade;
+   void main(){
+    gl_FragColor=vec4(shade,1.);
+    #include <colorspace_fragment>
+   }`
+ }))
 }

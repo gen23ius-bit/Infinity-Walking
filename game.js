@@ -1,4 +1,4 @@
-import {mountain} from './mountain.js'
+import {mountain,approach} from './mountain.js'
 import {setupCoins} from './coins.js'
 import * as T from './vendor/three.module.min.js'
 import {setupAudio} from './audio.js'
@@ -42,7 +42,8 @@ const sky=new T.Mesh(new T.SphereGeometry(410,48,24),new T.ShaderMaterial({
  }`
 }))
 scene.add(sky)
-sky.add(mountain())
+const summit=mountain()
+scene.add(summit)
 let seed=777
 function rand(){ seed=seed*16807%2147483647;return seed/2147483647 }
 const box=new T.BoxGeometry(),rock=new T.DodecahedronGeometry(1),pine=new T.ConeGeometry(1,1,8),disc=new T.CircleGeometry(1,14)
@@ -141,6 +142,31 @@ for(let j=0;j<8;j++){
  finish();scene.add(group);sections.push(group)
 }
 const goal=1e6,key='iw.metres'
+// A small scree field and trail marker where the pavement ends.
+const foot=new T.Group()
+foot.position.z=1-goal
+scene.add(foot)
+const [stone,finishFoot]=batch(foot)
+for(let i=0;i<155;i++){
+ const across=i<90
+ const x=across?rand()*24-12:(i%2?1:-1)*(3.4+rand()*3)
+ const z=across?-4-rand()*6:rand()*15-4
+ const size=.12+rand()**3*(across?2.1:1)
+ stone(rock,[0x6b6972,0x8d8180,0xb59681,0x596077][i%4],x,0,z,size,size*.85,size,rand(),rand())
+}
+for(let i=0;i<5;i++){
+ const r=.7-i*.11
+ stone(rock,0x827770,0,.16+i*.29,-2.6,r,.24,r,0,i)
+}
+stone(box,0x503837,0,2.25,-2.6,.07,2.4,.07)
+stone(box,0xf06b2d,.61,3.07,-2.6,1.2,.73,.05)
+stone(box,0xffecae,.56,3.07,-2.55,.31,.31,.06,0,0,Math.PI/4)
+for(let i=0;i<55;i++){
+ const x=rand()*40-20
+ const size=1.2+rand()*3
+ stone(rock,[0x767481,0x676779,0x99827b][i%3],x,size*.45,-7-rand()*5,size,size*1.5,size,rand(),rand())
+}
+finishFoot()
 let meters=0
 try{meters=Math.min(goal,Math.max(0,Number(localStorage.getItem(key))||0))}catch{}
 let intro=meters?6:0,holding=false,auto=false,yaw=0,pitch=0,drag,last=performance.now(),shown=-1
@@ -270,10 +296,20 @@ function frame(now){
  const t=1-T.MathUtils.smoothstep(intro,0,6)
  const start=Math.max(0,1-meters/9)
  cam.position.set(x+4*t,1.64+t*5+Math.sin(meters*7)*.034,1-meters+8*t)
- cam.rotation.set(pitch-.065-.29*t,yaw+.39*start+.27*t,0,'YXZ')
+ const arrival=T.MathUtils.smoothstep(meters,goal-28,goal)
+ cam.rotation.set(Math.min(1.45,pitch-.065-.29*t+.32*arrival),yaw+.39*start+.27*t,0,'YXZ')
+ const offset=approach(meters,goal)
+ summit.position.z=cam.position.z+offset
+ summit.material.uniforms.clarity.value=.96*T.MathUtils.smoothstep(offset,30,162)
+ foot.visible=goal-meters<125
  sky.position.copy(cam.position);hills.position.z=ground.position.z=-meters
- road.position.z=-Math.floor(meters/6)*6
- for(let i=0;i<8;i++)sections[i].position.z=-40*(i+8*Math.round((meters/40-i)/8))
+ road.position.z=Math.max(Math.floor((144-goal)/6)*6,-Math.floor(meters/6)*6)
+ for(let i=0;i<8;i++){
+  const section=sections[i]
+  section.position.z=-40*(i+8*Math.round((meters/40-i)/8))
+  // Leave a clearing around the marker and keep trees out of the cliff.
+  section.visible=section.position.z>-goal
+ }
  const view=[innerWidth,innerHeight,intro,meters,x,pitch,yaw].join(",")
  elapsed+=dt
  if(!dirty&&previousView===view&&now-lastDraw<40)return
